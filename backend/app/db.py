@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS verifications (
 
 
 def get_db_path() -> Path:
-    raw = os.getenv("DROPFIX_DB_PATH", "").strip()
+    raw = (os.getenv("DATABASE_PATH") or "").strip() or (os.getenv("DROPFIX_DB_PATH") or "").strip()
     return Path(raw) if raw else DEFAULT_DB_PATH
 
 

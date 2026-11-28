@@ -18,11 +18,18 @@ async def lifespan(_: FastAPI):
     yield
 
 
+def _cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "")
+    origins = [o.strip() for o in raw.split(",") if o.strip()]
+    return origins or ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+
 app = FastAPI(title="DropFix API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=_cors_origins(),
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -31,7 +38,7 @@ app.add_middleware(
 
 @app.get("/health")
 def health() -> dict:
-    demo_mode = os.getenv("DEMO_MODE", "true").strip().lower() in {"1", "true", "yes"}
+    demo_mode = (os.getenv("DEMO_MODE") or "true").strip().lower() in {"1", "true", "yes"}
     with get_connection() as conn:
         count = conn.execute("SELECT COUNT(*) FROM complaints").fetchone()[0]
     return {

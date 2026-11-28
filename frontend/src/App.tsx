@@ -3,6 +3,7 @@ import { Link, Route, Routes, useParams } from "react-router-dom";
 import { LANGS, type LangCode } from "./i18n/langs";
 import { t } from "./i18n";
 import { getHealth, type HealthResponse } from "./lib/api";
+import ReportPage from "./pages/ReportPage";
 
 function Placeholder({ lang, page }: { lang: LangCode; page: string }) {
   const { id } = useParams();
@@ -147,7 +148,7 @@ export default function App() {
               </section>
             }
           />
-          <Route path="/report" element={<Placeholder lang={lang} page={t(lang, "navReport")} />} />
+          <Route path="/report" element={<ReportPage lang={lang} onLangChange={setLang} />} />
           <Route path="/map" element={<Placeholder lang={lang} page={t(lang, "navMap")} />} />
           <Route path="/complaint/:id" element={<Placeholder lang={lang} page="Complaint" />} />
           <Route path="/verify" element={<Placeholder lang={lang} page={t(lang, "navVerify")} />} />
