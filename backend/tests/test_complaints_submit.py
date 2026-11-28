@@ -134,9 +134,8 @@ def test_duplicate_merge_within_100m_and_boundary():
             "SELECT status, changed_by, note FROM status_history WHERE complaint_id = ? ORDER BY id",
             (cid,),
         ).fetchall()
-    assert len(history) == 3
-    assert "total reports: 2" in history[1]["note"]
-    assert "total reports: 3" in history[2]["note"]
+    assert len(history) == 1
+    assert history[0]["status"] == "submitted"
 
 
 def test_duplicate_merge_picks_nearest_candidate():
@@ -246,3 +245,78 @@ def test_create_complaint_validation_422(overrides: dict):
     with TestClient(app) as client:
         res = client.post("/complaints", json=_base_payload(**overrides))
     assert res.status_code == 422
+
+
+def test_verify_complaint_counts_only_confirm_votes():
+    with TestClient(app) as client:
+        created = client.post("/complaints", json=_base_payload())
+        cid = created.json()["id"]
+
+        r_inc = client.post(f"/complaints/{cid}/verify", json={"user_id": "u1", "vote": "incorrect"})
+        assert r_inc.status_code == 200
+        assert r_inc.json()["verification_count"] == 0
+        assert r_inc.json()["promoted"] is False
+
+        r_c1 = client.post(f"/complaints/{cid}/verify", json={"user_id": "u2", "vote": "confirm"})
+        assert r_c1.status_code == 200
+        assert r_c1.json()["verification_count"] == 1
+
+    with get_connection() as conn:
+        votes = conn.execute(
+            "SELECT user_id, vote FROM verifications WHERE complaint_id = ? ORDER BY id",
+            (cid,),
+        ).fetchall()
+    assert [(v["user_id"], v["vote"]) for v in votes] == [("u1", "incorrect"), ("u2", "confirm")]
+
+
+def test_list_and_get_recompute_priority_without_db_write():
+    three_days_ago = (datetime.now(timezone.utc) - timedelta(days=3, hours=2)).isoformat()
+    with TestClient(app) as client:
+        with get_connection() as conn:
+            cur = conn.execute(
+                """INSERT INTO complaints
+                   (category, description, language, lat, lng, landmark, landmark_en, urgency, created_at, confidence, report_count, verification_count, priority_score, status)
+                   VALUES ('leaking_pipe', 'Stale score', 'en', 13.0827, 80.2707, 'Tower', 'Tower', 'high', ?, 0.9, 1, 0, 1, 'submitted')""",
+                (three_days_ago,),
+            )
+            cid = cur.lastrowid
+
+        listed = client.get("/complaints")
+        assert listed.status_code == 200
+        # high(5) + 1*2 + 3 days = 10
+        assert listed.json()[0]["priority_score"] == 10
+
+        fetched = client.get(f"/complaints/{cid}")
+        assert fetched.status_code == 200
+        assert fetched.json()["priority_score"] == 10
+
+    with get_connection() as conn:
+        stored = conn.execute("SELECT priority_score FROM complaints WHERE id = ?", (cid,)).fetchone()["priority_score"]
+    assert stored == 1
+
+
+@pytest.mark.parametrize("path", ["/complaints?sort=priority", "/complaints?sort_by=priority_score", "/complaints"])
+def test_list_complaints_sorts_by_recomputed_priority_when_stale(path: str):
+    three_days_ago = (datetime.now(timezone.utc) - timedelta(days=3, hours=2)).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
+    with TestClient(app) as client:
+        with get_connection() as conn:
+            # Stale DB priority_score=1, but recomputed is high(5) + 1*2 + 3 = 10
+            id_older = conn.execute(
+                """INSERT INTO complaints
+                   (category, description, language, lat, lng, landmark, landmark_en, urgency, created_at, confidence, report_count, verification_count, priority_score, status)
+                   VALUES ('leaking_pipe', 'Older high', 'en', 13.0827, 80.2707, 'A', 'A', 'high', ?, 0.9, 1, 0, 1, 'submitted')""",
+                (three_days_ago,),
+            ).lastrowid
+            # Higher DB priority_score=9, but recomputed is low(1) + 1*2 + 0 = 3
+            id_newer = conn.execute(
+                """INSERT INTO complaints
+                   (category, description, language, lat, lng, landmark, landmark_en, urgency, created_at, confidence, report_count, verification_count, priority_score, status)
+                   VALUES ('broken_tap', 'Newer low', 'en', 13.0927, 80.2707, 'B', 'B', 'low', ?, 0.9, 1, 0, 9, 'submitted')""",
+                (now,),
+            ).lastrowid
+
+        listed = client.get(path)
+        assert listed.status_code == 200
+        ids = [item["id"] for item in listed.json()]
+        assert ids == [id_older, id_newer]

@@ -56,6 +56,12 @@ def _row_to_dict(row) -> dict:
     return dict(row) if row else None
 
 
+def _with_priority(row) -> dict:
+    d = _row_to_dict(row)
+    d["priority_score"] = compute_priority(d["urgency"], d["report_count"], _days_open(d["created_at"]))
+    return d
+
+
 def _days_open(created_at: str) -> int:
     dt = datetime.fromisoformat(created_at)
     if dt.tzinfo is None:
@@ -76,10 +82,6 @@ def create_complaint(body: CreateComplaint, response: Response):
             conn.execute(
                 "UPDATE complaints SET report_count = ?, priority_score = ? WHERE id = ?",
                 (new_count, score, dup["id"]),
-            )
-            conn.execute(
-                "INSERT INTO status_history (complaint_id, status, changed_at, changed_by, note) VALUES (?, ?, ?, 'citizen', ?)",
-                (dup["id"], dup["status"], now, f"Duplicate report merged (total reports: {new_count})"),
             )
             updated = conn.execute("SELECT * FROM complaints WHERE id = ?", (dup["id"],)).fetchone()
             return {**_row_to_dict(updated), "merged": True}
@@ -126,7 +128,10 @@ def list_complaints(
         order = f"{col} DESC"
     with get_connection() as conn:
         rows = conn.execute(f"SELECT * FROM complaints{where} ORDER BY {order}", params).fetchall()
-    return [_row_to_dict(r) for r in rows]
+    items = [_with_priority(r) for r in rows]
+    if order == "priority_score DESC":
+        items.sort(key=lambda x: x["priority_score"], reverse=True)
+    return items
 
 
 @router.get("/{complaint_id}")
@@ -139,7 +144,7 @@ def get_complaint(complaint_id: int):
             "SELECT status, changed_at, changed_by, note FROM status_history WHERE complaint_id = ? ORDER BY changed_at ASC, id ASC",
             (complaint_id,),
         ).fetchall()
-    result = _row_to_dict(row)
+    result = _with_priority(row)
     hist_list = [dict(h) for h in history]
     result["status_history"] = hist_list
     result["history"] = hist_list
@@ -177,9 +182,11 @@ def verify_complaint(complaint_id: int, body: VerifyBody):
         except Exception:
             raise HTTPException(409, "User already verified this complaint")
 
-        v_count = row["verification_count"] + (1 if body.vote == "confirm" else 0)
-        if body.vote == "confirm":
-            conn.execute("UPDATE complaints SET verification_count = ? WHERE id = ?", (v_count, complaint_id))
+        v_count = conn.execute(
+            "SELECT COUNT(*) FROM verifications WHERE complaint_id = ? AND vote = 'confirm'",
+            (complaint_id,),
+        ).fetchone()[0]
+        conn.execute("UPDATE complaints SET verification_count = ? WHERE id = ?", (v_count, complaint_id))
 
         status = row["status"]
         promoted = False
