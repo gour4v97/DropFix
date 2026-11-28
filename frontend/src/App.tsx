@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import { LANGS, type LangCode } from "./i18n/langs";
 import { t } from "./i18n";
+import { getHealth, type HealthResponse } from "./lib/api";
 import ReportPage from "./pages/ReportPage";
 import MapPage from "./pages/MapPage";
 import ComplaintDetailPage from "./pages/ComplaintDetailPage";
@@ -9,6 +10,27 @@ import AdminPage from "./pages/AdminPage";
 import VerifyPage from "./pages/VerifyPage";
 
 function LandingPage({ lang }: { lang: LangCode }) {
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadHealth = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setHealth(await getHealth());
+    } catch (err) {
+      setHealth(null);
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHealth();
+  }, [loadHealth]);
+
   return (
     <section className="space-y-10">
       {/* Hero */}
@@ -34,12 +56,58 @@ function LandingPage({ lang }: { lang: LangCode }) {
           </div>
         ))}
       </div>
+
+      {/* Backend health status */}
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900">{t(lang, "healthTitle")}</h2>
+        {loading && (
+          <p className="mt-3 text-sm text-slate-600">{t(lang, "healthLoading")}</p>
+        )}
+        {error && (
+          <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <p>{t(lang, "healthError", { message: error })}</p>
+            <button
+              type="button"
+              onClick={() => void loadHealth()}
+              className="mt-2 rounded bg-red-700 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800"
+            >
+              {t(lang, "healthRetry")}
+            </button>
+          </div>
+        )}
+        {health && (
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-slate-500">{t(lang, "healthStatus")}</dt>
+              <dd className="mt-1 font-semibold text-emerald-700">{health.status}</dd>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-slate-500">{t(lang, "healthDatabase")}</dt>
+              <dd className="mt-1 font-semibold text-slate-900">{health.database}</dd>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-slate-500">{t(lang, "healthDemoMode")}</dt>
+              <dd className="mt-1 font-semibold text-slate-900">
+                {health.demo_mode ? t(lang, "yes") : t(lang, "no")}
+              </dd>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-slate-500">{t(lang, "healthComplaintsCount")}</dt>
+              <dd className="mt-1 font-semibold text-slate-900">{health.complaints_count}</dd>
+            </div>
+          </dl>
+        )}
+      </div>
     </section>
   );
 }
 
 export default function App() {
   const [lang, setLang] = useState<LangCode>("en");
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const navItems = [
     { to: "/", label: t(lang, "navHome") },
