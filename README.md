@@ -38,7 +38,7 @@ Mic (Web Speech API, en-IN / ta-IN / hi-IN)
 ### Backend
 ```bash
 cd backend
-cp ../env.example ../.env   # edit LLM_API_KEY if you want live NLP
+cp ../.env.example ../.env   # edit LLM_API_KEY if you want live NLP
 uv sync
 uv run python seed.py       # seeds 20 Chennai complaints
 uv run uvicorn app.main:app --reload --port 8000

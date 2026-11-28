@@ -1,0 +1,31 @@
+[project]
+name = "dropfix-tests-e2e"
+version = "0.1.0"
+description = "Opaque-box 4-tier E2E test suite for DropFix"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pytest>=8.3.0",
+    "httpx>=0.27.0",
+    "playwright>=1.49.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tier1", "tier2", "tier3", "tier4"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-ra --strict-markers"
+markers = [
+    "tier1: Feature coverage happy-path tests",
+    "tier2: Boundary value analysis and negative tests",
+    "tier3: Cross-feature pairwise integration tests",
+    "tier4: Real-world multi-step end-to-end scenarios",
+    "m1: Milestone 1 features (#1-#4)",
+    "m2: Milestone 2 features (#5-#8)",
+    "m3: Milestone 3 features (#9-#10)",
+    "m4: Milestone 4 features (#11-#13)",
+    "m5: Milestone 5 features (#14-#16)",
+    "api: HTTP API / SQLite tests",
+    "browser: Playwright browser E2E tests",
+    "cli: CLI subprocess tests",
+    "repo: Repository / static artifact tests",
+]

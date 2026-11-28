@@ -17,6 +17,7 @@ export default function AdminPage({ lang }: Props) {
   const [admin, setAdmin] = useState(false);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filterCat, setFilterCat] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [sortAsc, setSortAsc] = useState(false);
@@ -25,7 +26,11 @@ export default function AdminPage({ lang }: Props) {
   useEffect(() => {
     if (!admin) return;
     setLoading(true);
-    getComplaints().then(setComplaints).finally(() => setLoading(false));
+    setError(null);
+    getComplaints()
+      .then(setComplaints)
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setLoading(false));
   }, [admin]);
 
   const counts = useMemo(() => {
@@ -56,11 +61,14 @@ export default function AdminPage({ lang }: Props) {
   async function handleStatusUpdate(id: number) {
     const newStatus = pendingStatus[id];
     if (!newStatus) return;
+    setError(null);
     try {
       const updated = await updateComplaintStatus(id, newStatus);
       setComplaints((prev) => prev.map((c) => (c.id === id ? { ...c, ...updated } : c)));
       setPendingStatus((p) => { const n = { ...p }; delete n[id]; return n; });
-    } catch { /* ignore */ }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }
 
   if (!admin) {
@@ -75,7 +83,7 @@ export default function AdminPage({ lang }: Props) {
     );
   }
 
-  if (loading) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (loading) return <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p>;
 
   const kpis: [string, number][] = [
     ["adminTotal", counts.total],
@@ -88,6 +96,8 @@ export default function AdminPage({ lang }: Props) {
         <h1 className="text-2xl font-bold text-slate-900">{t(lang, "adminTitle")}</h1>
         <span className="rounded-full bg-teal-100 px-3 py-0.5 text-xs font-semibold text-teal-800">{t(lang, "adminBadge")}</span>
       </div>
+
+      {error && <p className="text-sm text-red-700">{error}</p>}
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

@@ -49,12 +49,17 @@ interface Props { lang: LangCode; }
 export default function MapPage({ lang }: Props) {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filterCat, setFilterCat] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
 
   useEffect(() => {
     setLoading(true);
-    getComplaints().then(setComplaints).finally(() => setLoading(false));
+    setError(null);
+    getComplaints()
+      .then(setComplaints)
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setLoading(false));
   }, []);
 
   const filtered = useMemo(
@@ -82,6 +87,7 @@ export default function MapPage({ lang }: Props) {
       </div>
 
       {loading && <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p>}
+      {error && <p className="text-sm text-red-700">{error}</p>}
 
       <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm" style={{ height: 500 }}>
         <MapContainer center={[13.08, 80.27]} zoom={12} style={{ height: "100%", width: "100%" }}>

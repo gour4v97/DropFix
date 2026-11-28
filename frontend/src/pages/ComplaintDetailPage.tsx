@@ -27,7 +27,7 @@ export default function ComplaintDetailPage({ lang }: Props) {
   }, [id]);
 
   if (error) return <p className="text-red-700 text-sm">{error}</p>;
-  if (!complaint) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (!complaint) return <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p>;
 
   const c = complaint;
   const badge = STATUS_COLORS[c.status] ?? "bg-slate-100 text-slate-800";

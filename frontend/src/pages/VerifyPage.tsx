@@ -14,12 +14,17 @@ function getUserId(): string {
 export default function VerifyPage({ lang }: Props) {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Record<number, { ok: boolean; msg: string }>>({});
   const [busy, setBusy] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     setLoading(true);
-    getComplaints({ status: "submitted" }).then(setComplaints).finally(() => setLoading(false));
+    setError(null);
+    getComplaints({ status: "submitted" })
+      .then(setComplaints)
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setLoading(false));
   }, []);
 
   async function handleVote(id: number, vote: string) {
@@ -49,8 +54,9 @@ export default function VerifyPage({ lang }: Props) {
         <p className="mt-1 text-sm text-slate-600">{t(lang, "verifySubtitle")}</p>
       </div>
 
-      {loading && <p className="text-sm text-slate-500">Loading...</p>}
-      {!loading && complaints.length === 0 && (
+      {loading && <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p>}
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      {!loading && !error && complaints.length === 0 && (
         <p className="text-sm text-slate-500">{t(lang, "verifyEmpty")}</p>
       )}
 

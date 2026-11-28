@@ -150,6 +150,12 @@ export default function App() {
           <Route path="/complaint/:id" element={<ComplaintDetailPage lang={lang} />} />
           <Route path="/verify" element={<VerifyPage lang={lang} />} />
           <Route path="/admin" element={<AdminPage lang={lang} />} />
+          <Route path="*" element={
+            <div className="py-12 text-center space-y-3">
+              <p className="text-lg font-semibold text-slate-800">Page not found</p>
+              <Link to="/" className="inline-block text-sm text-teal-700 hover:underline">{t(lang, "navHome")}</Link>
+            </div>
+          } />
         </Routes>
       </main>
     </div>
