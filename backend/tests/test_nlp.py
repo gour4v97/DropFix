@@ -138,6 +138,10 @@ def test_extract_hinglish_with_landmark():
     [
         ("Water pipe is leaking heavily since morning", "en"),
         ("Pipe leaking on the road", "en"),
+        ("Pipe leaking on main road", "en"),
+        ("Pipe leaking near main road", "en"),
+        ("Pipe leaking near 123", "en"),
+        ("Broken tap at 456", "en"),
         ("குடிநீர் குழாய் உடைந்துள்ளது", "ta"),
         ("பைப் லீக் ஆகுது", "ta"),
         ("पानी का पाइप टूट गया है", "hi"),
@@ -155,6 +159,52 @@ def test_extract_missing_landmark_never_guessed(text: str, lang: str):
     assert "landmark" in data["missing"]
     assert data["confidence"] < 0.6
     assert data["simulated"] is True
+
+
+def test_extract_abbreviations_alphanumeric_landmarks_and_heavily_urgency():
+    with TestClient(app) as client:
+        r_heavily = client.post(
+            "/nlp/extract",
+            json={"text": "Water pipe is leaking heavily since morning", "lang": "en"},
+        )
+        r_t_nagar_hi = client.post(
+            "/nlp/extract",
+            json={"text": "T. Nagar mandir ke paas pipe leak hai", "lang": "hi"},
+        )
+        r_st_thomas = client.post(
+            "/nlp/extract",
+            json={"text": "St. Thomas Mount ke paas nal toota hai", "lang": "hi"},
+        )
+        r_t_nagar_en = client.post(
+            "/nlp/extract",
+            json={"text": "Water pipe is leaking near T. Nagar bus stand", "lang": "en"},
+        )
+        r_dr = client.post(
+            "/nlp/extract",
+            json={"text": "Broken tap near Dr. Nair Road", "lang": "en"},
+        )
+        r_sector = client.post(
+            "/nlp/extract",
+            json={"text": "Water pipe leaking near Sector 5", "lang": "en"},
+        )
+
+    assert r_heavily.status_code == 200
+    assert r_heavily.json()["urgency"] == "high"
+
+    assert r_t_nagar_hi.status_code == 200
+    assert r_t_nagar_hi.json()["landmark"] == "T. Nagar mandir"
+
+    assert r_st_thomas.status_code == 200
+    assert r_st_thomas.json()["landmark"] == "St. Thomas Mount"
+
+    assert r_t_nagar_en.status_code == 200
+    assert r_t_nagar_en.json()["landmark"] == "T. Nagar bus stand"
+
+    assert r_dr.status_code == 200
+    assert r_dr.json()["landmark"] == "Dr. Nair Road"
+
+    assert r_sector.status_code == 200
+    assert r_sector.json()["landmark"] == "Sector 5"
 
 
 def test_demo_mode_blank_and_missing_key(monkeypatch):

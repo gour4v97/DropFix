@@ -43,6 +43,9 @@ export async function extractNlp(text: string, lang: LangCode): Promise<NlpExtra
     try {
       const body = (await res.json()) as { detail?: unknown };
       if (typeof body.detail === "string") detail = body.detail;
+      else if (Array.isArray(body.detail)) {
+        detail = body.detail.map((d: { msg?: string }) => d.msg ?? "").filter(Boolean).join("; ") || detail;
+      }
     } catch {
       // ignore non-JSON error body
     }
@@ -68,10 +71,10 @@ export interface ComplaintDetail extends Complaint { history: StatusHistoryEntry
 export interface CreateComplaintPayload {
   category: Category; description: string; language: string;
   lat: number; lng: number; landmark: string; landmark_en: string;
-  urgency: Urgency; confidence: number;
+  urgency: Urgency; confidence: number; confirmed?: boolean;
 }
 
-export interface CreateComplaintResponse { merged: boolean; id: number; complaint: Complaint; }
+export interface CreateComplaintResponse extends Complaint { merged: boolean; }
 
 /* ── Complaint API ── */
 
@@ -81,6 +84,9 @@ async function jsonOrThrow<T>(res: Response): Promise<T> {
     try {
       const body = (await res.json()) as { detail?: unknown };
       if (typeof body.detail === "string") detail = body.detail;
+      else if (Array.isArray(body.detail)) {
+        detail = body.detail.map((d: { msg?: string }) => d.msg ?? "").filter(Boolean).join("; ") || detail;
+      }
     } catch { /* ignore */ }
     throw new Error(detail);
   }

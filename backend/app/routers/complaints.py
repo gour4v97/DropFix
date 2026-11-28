@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from pydantic import BaseModel, Field, field_validator
 
 from app.db import get_connection
 from app.services.duplicate import find_duplicate
@@ -18,12 +18,20 @@ class CreateComplaint(BaseModel):
     category: Category
     description: str
     language: Literal["en", "ta", "hi"] = "en"
-    lat: float
-    lng: float
+    lat: float = Field(ge=-90.0, le=90.0)
+    lng: float = Field(ge=-180.0, le=180.0)
     landmark: str = ""
     landmark_en: str = ""
     urgency: Literal["low", "medium", "high"] = "medium"
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    confirmed: bool = True
+
+    @field_validator("description")
+    @classmethod
+    def non_empty_description(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("description must not be blank")
+        return v.strip()
 
 
 class StatusUpdate(BaseModel):
@@ -41,15 +49,17 @@ def _row_to_dict(row) -> dict:
     return dict(row) if row else None
 
 
-def _days_open(created_at: str) -> float:
+def _days_open(created_at: str) -> int:
     dt = datetime.fromisoformat(created_at)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return max(0, (datetime.now(timezone.utc) - dt).total_seconds() / 86400)
+    return max(0, (datetime.now(timezone.utc) - dt).days)
 
 
 @router.post("")
-def create_complaint(body: CreateComplaint):
+def create_complaint(body: CreateComplaint, response: Response):
+    if body.confidence < 0.6 and not body.confirmed:
+        raise HTTPException(status_code=400, detail="Confirmation required when confidence < 0.6")
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         dup = find_duplicate(body.category, body.lat, body.lng, conn)
@@ -60,8 +70,12 @@ def create_complaint(body: CreateComplaint):
                 "UPDATE complaints SET report_count = ?, priority_score = ? WHERE id = ?",
                 (new_count, score, dup["id"]),
             )
+            conn.execute(
+                "INSERT INTO status_history (complaint_id, status, changed_at, changed_by, note) VALUES (?, ?, ?, 'citizen', ?)",
+                (dup["id"], dup["status"], now, f"Duplicate report merged (total reports: {new_count})"),
+            )
             updated = conn.execute("SELECT * FROM complaints WHERE id = ?", (dup["id"],)).fetchone()
-            return {"merged": True, "id": dup["id"], "complaint": _row_to_dict(updated)}
+            return {**_row_to_dict(updated), "merged": True}
 
         score = compute_priority(body.urgency, 1, 0)
         cur = conn.execute(
@@ -77,7 +91,8 @@ def create_complaint(body: CreateComplaint):
             (new_id, now),
         )
         row = conn.execute("SELECT * FROM complaints WHERE id = ?", (new_id,)).fetchone()
-        return {"merged": False, "id": new_id, "complaint": _row_to_dict(row)}
+        response.status_code = status.HTTP_201_CREATED
+        return {**_row_to_dict(row), "merged": False}
 
 
 @router.get("")

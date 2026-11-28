@@ -27,15 +27,17 @@ export function useTTS(lang: LangCode) {
       window.speechSynthesis.cancel();
     }
     setSpeaking(false);
+    setFallbackText("");
   }, [lang]);
 
   const matchedVoice = useMemo(() => {
-    const target = LANGS[lang].stt.toLowerCase();
+    const norm = (s: string) => s.replace(/_/g, "-").toLowerCase();
+    const target = norm(LANGS[lang].stt);
     const prefix = lang.toLowerCase();
     return (
-      voices.find((v) => v.lang.toLowerCase() === target) ??
+      voices.find((v) => norm(v.lang) === target) ??
       voices.find(
-        (v) => v.lang.toLowerCase() === prefix || v.lang.toLowerCase().startsWith(`${prefix}-`),
+        (v) => norm(v.lang) === prefix || norm(v.lang).startsWith(`${prefix}-`),
       ) ??
       null
     );
@@ -69,7 +71,7 @@ export function useTTS(lang: LangCode) {
       synth.cancel();
 
       const utterance = new SpeechSynthesisUtterance(clean);
-      utterance.lang = matchedVoice.lang;
+      utterance.lang = matchedVoice.lang.replace(/_/g, "-");
       utterance.voice = matchedVoice;
       utterance.onstart = () => setSpeaking(true);
       utterance.onend = () => setSpeaking(false);

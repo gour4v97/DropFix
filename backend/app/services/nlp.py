@@ -50,6 +50,9 @@ _GENERIC_LANDMARKS = {
     "the road",
     "street",
     "the street",
+    "main",
+    "main road",
+    "main street",
     "area",
     "the area",
     "place",
@@ -216,7 +219,6 @@ _LANDMARK_NOUNS = {
     "apartment",
     "lane",
     "avenue",
-    "main",
     "chowk",
     "marg",
     "enclave",
@@ -248,8 +250,10 @@ _STRONG_PREP_RE = re.compile(
 
 _WEAK_PREP_RE = re.compile(r"(?i)\b(at|on|in)\b")
 
+_SENTENCE_DOT = r"(?<!\b[A-Za-z])(?<!\bSt)(?<!\bDr)(?<!\bMr)(?<!\bMs)(?<!\bMt)(?<!\bMrs)(?<!\bNo)\."
+
 _STOP_TAIL_RE = re.compile(
-    r"(?i)(?:[,.;!?]|\b(?:pipe|pipes|water|tank|tanks|sump|tap|taps|nal|tanki|"
+    rf"(?i)(?:[,;!?]|{_SENTENCE_DOT}|\b(?:pipe|pipes|water|tank|tanks|sump|tap|taps|nal|tanki|"
     r"leak|leaking|leaks|leakage|overflow|overflowing|broken|burst|dripping|flowing|"
     r"is|are|was|were|has|have|since|from|for|and|but|which|that|because|"
     r"aaguthu|aguthu|irukku|iruku|hai|ho|raha|rahi|se|me|mein)\b|"
@@ -257,7 +261,7 @@ _STOP_TAIL_RE = re.compile(
 )
 
 _CLAUSE_SPLIT_RE = re.compile(
-    r"(?i)(?:[,.;!?]|\b(?:is|are|was|hai|ho|raha|rahi|aaguthu|aguthu|irukku|mein|me|par)\b|"
+    rf"(?i)(?:[,;!?]|{_SENTENCE_DOT}|\b(?:is|are|was|hai|ho|raha|rahi|aaguthu|aguthu|irukku|mein|me|par)\b|"
     r"है|हैं|रहा|रही|में|पर|இல்|உள்ளது)"
 )
 
@@ -303,7 +307,7 @@ def _is_generic_landmark(candidate: str) -> bool:
     if not candidate:
         return True
     low = candidate.lower().strip()
-    if low in _GENERIC_LANDMARKS:
+    if low in _GENERIC_LANDMARKS or not re.search(r"[^\W\d_]", low):
         return True
     tokens = [t.lower() for t in re.findall(r"[A-Za-z0-9']+", candidate)]
     if tokens and all(t in _COMPLAINT_WORDS or t in _GENERIC_LANDMARKS for t in tokens):
@@ -439,6 +443,7 @@ def _detect_urgency(text: str) -> str:
             "urgent",
             "emergency",
             "heavy",
+            "heavily",
             "flood",
             "burst",
             "huge",

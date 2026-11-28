@@ -1,26 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
-import L from "leaflet";
+import { Link } from "react-router-dom";
 import { useSpeech } from "../hooks/useSpeech";
 import { useTTS } from "../hooks/useTTS";
 import { t } from "../i18n";
 import { LANGS, type LangCode } from "../i18n/langs";
-import { extractNlp, createComplaint, type NlpExtraction } from "../lib/api";
+import { extractNlp, createComplaint, type Category, type NlpExtraction, type Urgency } from "../lib/api";
+import LocationMap from "../components/LocationMap";
 import WaveformAnimation from "../components/WaveformAnimation";
-
-import iconUrl from "leaflet/dist/images/marker-icon.png";
-import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
-import shadowUrl from "leaflet/dist/images/marker-shadow.png";
-L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl });
 
 type Step = "input" | "extraction" | "location" | "confirm" | "submitted";
 
 interface Props { lang: LangCode; onLangChange: (l: LangCode) => void; }
-
-function LocationPicker({ onPick }: { onPick: (lat: number, lng: number) => void }) {
-  useMapEvents({ click(e) { onPick(e.latlng.lat, e.latlng.lng); } });
-  return null;
-}
 
 export default function ReportPage({ lang, onLangChange }: Props) {
   const speech = useSpeech(lang);
@@ -32,60 +22,112 @@ export default function ReportPage({ lang, onLangChange }: Props) {
   const [extractError, setExtractError] = useState<string | null>(null);
   const [extraction, setExtraction] = useState<NlpExtraction | null>(null);
 
-  // landmark fill-in
-  const [landmarkInput, setLandmarkInput] = useState("");
+  // missing field fill-in
+  const [missingValue, setMissingValue] = useState("");
 
   // location
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsPanSeq, setGpsPanSeq] = useState(0);
 
   // submit
+  const [lowConfConfirmed, setLowConfConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitResult, setSubmitResult] = useState<{ merged: boolean; id: number } | null>(null);
 
   useEffect(() => {
     if (speech.transcript) setText(speech.transcript);
   }, [speech.transcript]);
 
+  function promptForMissing(item: string): string {
+    if (item === "landmark") return t(lang, "reportLandmarkPrompt");
+    const fieldLabel =
+      item === "category" ? t(lang, "nlpCategory") :
+      item === "urgency" ? t(lang, "nlpUrgency") :
+      item === "description" ? t(lang, "nlpDescription") : item;
+    return t(lang, "reportMissingPrompt", { field: fieldLabel });
+  }
+
   async function handleAnalyze(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed = text.trim();
     if (!trimmed) { setExtractError(t(lang, "reportEmptyError")); return; }
     setExtracting(true); setExtractError(null);
+    setMissingValue(""); setLowConfConfirmed(false); setGpsError(null); setSubmitError(null);
     try {
       const result = await extractNlp(trimmed, lang);
       setExtraction(result);
-      if (result.missing.includes("landmark")) {
-        tts.speak(t(lang, "reportLandmarkPrompt"));
-        setStep("extraction"); // show extraction + landmark prompt
+      if (result.missing.length > 0) {
+        tts.speak(promptForMissing(result.missing[0]));
       } else {
         tts.speak(`${t(lang, `category_${result.category}`)} — ${result.landmark || result.description}`);
-        setStep("extraction");
       }
+      setStep("extraction");
     } catch (err) {
       setExtractError(t(lang, "reportExtractError", { message: err instanceof Error ? err.message : String(err) }));
     } finally { setExtracting(false); }
   }
 
-  function handleLandmarkSubmit() {
-    if (!extraction || !landmarkInput.trim()) return;
-    setExtraction({ ...extraction, landmark: landmarkInput.trim(), landmark_en: landmarkInput.trim(), missing: extraction.missing.filter(m => m !== "landmark"), confidence: Math.max(extraction.confidence, 0.7) });
-    setStep("location");
+  function handleMissingSubmit() {
+    if (!extraction || extraction.missing.length === 0) return;
+    const nextMissing = extraction.missing[0];
+    const trimmed = missingValue.trim();
+    let updated: NlpExtraction;
+    const remaining = extraction.missing.filter((m) => m !== nextMissing);
+
+    if (nextMissing === "landmark") {
+      if (!trimmed) return;
+      updated = { ...extraction, landmark: trimmed, landmark_en: trimmed, missing: remaining };
+    } else if (nextMissing === "category") {
+      updated = { ...extraction, category: (trimmed || extraction.category) as Category, missing: remaining };
+    } else if (nextMissing === "urgency") {
+      updated = { ...extraction, urgency: (trimmed || extraction.urgency) as Urgency, missing: remaining };
+    } else if (nextMissing === "description") {
+      if (!trimmed) return;
+      updated = { ...extraction, description: trimmed, missing: remaining };
+    } else {
+      if (!trimmed) return;
+      updated = { ...extraction, missing: remaining };
+    }
+
+    setExtraction(updated);
+    setMissingValue("");
+    if (remaining.length === 0) {
+      setStep("location");
+    } else {
+      tts.speak(promptForMissing(remaining[0]));
+    }
   }
 
   function handleGps() {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      setGpsError(t(lang, "reportLocationGpsError"));
+      return;
+    }
     setGpsLoading(true);
+    setGpsError(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setLat(pos.coords.latitude); setLng(pos.coords.longitude); setGpsLoading(false); },
-      () => { setGpsLoading(false); },
+      (pos) => {
+        setLat(pos.coords.latitude);
+        setLng(pos.coords.longitude);
+        setGpsPanSeq((n) => n + 1);
+        setGpsLoading(false);
+      },
+      () => {
+        setGpsLoading(false);
+        setGpsError(t(lang, "reportLocationGpsError"));
+      },
       { enableHighAccuracy: true, timeout: 10000 },
     );
   }
 
   function goToConfirm() {
     if (lat === null || lng === null || !extraction) return;
+    setLowConfConfirmed(false);
+    setSubmitError(null);
     const summary = t(lang, "reportConfirmSummary", {
       category: t(lang, `category_${extraction.category}`),
       urgency: t(lang, `urgency_${extraction.urgency}`),
@@ -98,7 +140,9 @@ export default function ReportPage({ lang, onLangChange }: Props) {
 
   async function handleSubmit() {
     if (!extraction || lat === null || lng === null) return;
+    if (extraction.confidence < 0.6 && !lowConfConfirmed) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const res = await createComplaint({
         category: extraction.category,
@@ -109,6 +153,7 @@ export default function ReportPage({ lang, onLangChange }: Props) {
         landmark_en: extraction.landmark_en,
         urgency: extraction.urgency,
         confidence: extraction.confidence,
+        confirmed: extraction.confidence >= 0.6 ? true : lowConfConfirmed,
       });
       setSubmitResult({ merged: res.merged, id: res.id });
       const msg = res.merged
@@ -116,13 +161,17 @@ export default function ReportPage({ lang, onLangChange }: Props) {
         : t(lang, "reportSubmittedId", { id: res.id });
       tts.speak(msg);
       setStep("submitted");
-    } catch { /* ignore */ } finally { setSubmitting(false); }
+    } catch (err) {
+      setSubmitError(t(lang, "reportSubmitError", { message: err instanceof Error ? err.message : String(err) }));
+    } finally { setSubmitting(false); }
   }
 
   function handleReset() {
     speech.reset(); tts.cancel();
     setText(""); setExtraction(null); setExtractError(null);
-    setLandmarkInput(""); setLat(null); setLng(null);
+    setMissingValue(""); setLat(null); setLng(null);
+    setGpsError(null); setGpsPanSeq(0);
+    setLowConfConfirmed(false); setSubmitError(null);
     setSubmitResult(null); setStep("input");
   }
 
@@ -281,20 +330,62 @@ export default function ReportPage({ lang, onLangChange }: Props) {
             )}
           </div>
 
-          {extraction.missing.includes("landmark") ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
-              <label className="block text-sm font-semibold text-slate-800">{t(lang, "reportLandmarkPrompt")}</label>
-              <input type="text" value={landmarkInput} onChange={(e) => setLandmarkInput(e.target.value)}
-                placeholder={t(lang, "reportLandmarkPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200" />
-              <button onClick={handleLandmarkSubmit} disabled={!landmarkInput.trim()}
-                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
-                {t(lang, "reportLandmarkContinue")}
-              </button>
-            </div>
-          ) : (
-            <button onClick={() => setStep("location")}
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
+          {extraction.missing.length > 0 ? (() => {
+            const nextMissing = extraction.missing[0];
+            const isSelect = nextMissing === "category" || nextMissing === "urgency";
+            return (
+              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
+                <label htmlFor="report-missing-input" className="block text-sm font-semibold text-slate-800">
+                  {promptForMissing(nextMissing)}
+                </label>
+                {nextMissing === "category" ? (
+                  <select
+                    id="report-missing-input"
+                    value={missingValue || extraction.category}
+                    onChange={(e) => setMissingValue(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200"
+                  >
+                    {(["leaking_pipe", "overflowing_tank", "broken_tap", "other_water"] as Category[]).map((c) => (
+                      <option key={c} value={c}>{t(lang, `category_${c}`)}</option>
+                    ))}
+                  </select>
+                ) : nextMissing === "urgency" ? (
+                  <select
+                    id="report-missing-input"
+                    value={missingValue || extraction.urgency}
+                    onChange={(e) => setMissingValue(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200"
+                  >
+                    {(["low", "medium", "high"] as Urgency[]).map((u) => (
+                      <option key={u} value={u}>{t(lang, `urgency_${u}`)}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="report-missing-input"
+                    type="text"
+                    value={missingValue}
+                    onChange={(e) => setMissingValue(e.target.value)}
+                    placeholder={nextMissing === "landmark" ? t(lang, "reportLandmarkPlaceholder") : ""}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={handleMissingSubmit}
+                  disabled={!isSelect && !missingValue.trim()}
+                  className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                >
+                  {t(lang, "reportLandmarkContinue")}
+                </button>
+              </div>
+            );
+          })() : (
+            <button
+              type="button"
+              onClick={() => setStep("location")}
+              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+            >
               {t(lang, "reportLocationContinue")}
             </button>
           )}
@@ -306,24 +397,29 @@ export default function ReportPage({ lang, onLangChange }: Props) {
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
           <h2 className="text-lg font-semibold text-slate-900">{t(lang, "reportLocationTitle")}</h2>
           <div className="flex flex-wrap gap-3">
-            <button onClick={handleGps} disabled={gpsLoading}
+            <button type="button" onClick={handleGps} disabled={gpsLoading}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
               {gpsLoading ? "…" : t(lang, "reportLocationGps")}
             </button>
           </div>
+          {gpsError && (
+            <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              {gpsError}
+            </div>
+          )}
           <p className="text-sm text-slate-500">{t(lang, "reportLocationTapMap")}</p>
-          <div className="overflow-hidden rounded-xl border border-slate-200" style={{ height: 300 }}>
-            <MapContainer center={[13.08, 80.27]} zoom={12} style={{ height: "100%", width: "100%" }}>
-              <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-              <LocationPicker onPick={(la, ln) => { setLat(la); setLng(ln); }} />
-              {lat !== null && lng !== null && <Marker position={[lat, lng]} />}
-            </MapContainer>
-          </div>
+          <LocationMap
+            lat={lat}
+            lng={lng}
+            recenterKey={gpsPanSeq}
+            ariaLabel={t(lang, "reportLocationTitle")}
+            onPick={(la, ln) => { setLat(la); setLng(ln); setGpsError(null); }}
+          />
           {lat !== null && lng !== null && (
             <div className="flex flex-wrap items-center gap-4 text-sm">
               <span className="text-slate-500">{t(lang, "reportLocationLat")}: <strong>{lat.toFixed(5)}</strong></span>
               <span className="text-slate-500">{t(lang, "reportLocationLng")}: <strong>{lng.toFixed(5)}</strong></span>
-              <button onClick={goToConfirm} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
+              <button type="button" onClick={goToConfirm} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
                 {t(lang, "reportLocationContinue")}
               </button>
             </div>
@@ -336,8 +432,17 @@ export default function ReportPage({ lang, onLangChange }: Props) {
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
           <h2 className="text-lg font-semibold text-slate-900">{t(lang, "reportConfirmTitle")}</h2>
           {extraction.confidence < 0.6 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              {t(lang, "reportLowConfidenceWarning", { pct: Math.round(extraction.confidence * 100) })}
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 space-y-2">
+              <p>{t(lang, "reportLowConfidenceWarning", { pct: Math.round(extraction.confidence * 100) })}</p>
+              <label className="flex items-center gap-2 font-medium text-amber-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={lowConfConfirmed}
+                  onChange={(e) => setLowConfConfirmed(e.target.checked)}
+                  className="h-4 w-4 rounded border-amber-400 text-teal-700 focus:ring-teal-500"
+                />
+                <span>{t(lang, "reportLowConfidenceConfirm")}</span>
+              </label>
             </div>
           )}
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -349,16 +454,39 @@ export default function ReportPage({ lang, onLangChange }: Props) {
           </dl>
           {(!tts.hasVoice || tts.fallbackText) && (
             <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-              <span className="font-semibold">{t(lang, "ttsFallbackLabel")}: </span>{tts.fallbackText}
+              {!tts.hasVoice && (
+                <p className="text-xs font-medium text-blue-800">
+                  {t(lang, "ttsNoVoice", { lang: LANGS[lang].label })}
+                </p>
+              )}
+              {tts.fallbackText && (
+                <p className={!tts.hasVoice ? "mt-1" : ""}>
+                  <span className="font-semibold">{t(lang, "ttsFallbackLabel")}: </span>
+                  <span>{tts.fallbackText}</span>
+                </p>
+              )}
+            </div>
+          )}
+          {submitError && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              {submitError}
             </div>
           )}
           <p className="text-sm font-medium text-slate-800">{t(lang, "reportConfirmQuestion")}</p>
           <div className="flex gap-3">
-            <button onClick={() => void handleSubmit()} disabled={submitting}
-              className="rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+            <button
+              type="button"
+              onClick={() => void handleSubmit()}
+              disabled={submitting || (extraction.confidence < 0.6 && !lowConfConfirmed)}
+              className="rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
               {submitting ? t(lang, "reportSubmitting") : t(lang, "reportConfirmYes")}
             </button>
-            <button onClick={() => setStep("input")} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+            <button
+              type="button"
+              onClick={() => { setLowConfConfirmed(false); setSubmitError(null); setStep("input"); }}
+              className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+            >
               {t(lang, "reportConfirmNo")}
             </button>
           </div>
@@ -371,10 +499,33 @@ export default function ReportPage({ lang, onLangChange }: Props) {
           <div className="text-4xl">✅</div>
           <h2 className="text-2xl font-bold text-green-900">{t(lang, "reportSubmittedTitle")}</h2>
           <p className="text-lg font-semibold text-green-800">{t(lang, "reportSubmittedId", { id: submitResult.id })}</p>
-          {submitResult.merged && <p className="text-sm text-green-700">{t(lang, "reportMerged", { id: submitResult.id })}</p>}
-          <button onClick={handleReset} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
-            {t(lang, "reportNewReport")}
-          </button>
+          {submitResult.merged && <p className="text-sm font-medium text-green-700">{t(lang, "reportMerged", { id: submitResult.id })}</p>}
+          {(!tts.hasVoice || tts.fallbackText) && (
+            <div className="mx-auto max-w-md rounded-lg border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">
+              {!tts.hasVoice && (
+                <p className="text-xs font-medium text-blue-800">
+                  {t(lang, "ttsNoVoice", { lang: LANGS[lang].label })}
+                </p>
+              )}
+              {tts.fallbackText && (
+                <p className={!tts.hasVoice ? "mt-1" : ""}>
+                  <span className="font-semibold">{t(lang, "ttsFallbackLabel")}: </span>
+                  <span>{tts.fallbackText}</span>
+                </p>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              to={`/complaint/${submitResult.id}`}
+              className="rounded-lg border border-teal-700 bg-white px-5 py-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+            >
+              {t(lang, "mapViewDetail")}
+            </Link>
+            <button type="button" onClick={handleReset} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
+              {t(lang, "reportNewReport")}
+            </button>
+          </div>
         </div>
       )}
     </section>
