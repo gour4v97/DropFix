@@ -1,4 +1,4 @@
-# DropFix 🎙️💧
+# DropFix 🎙️
 
 Voice-first civic water-leak reporting system supporting **English, Tamil, and Hindi**.
 
