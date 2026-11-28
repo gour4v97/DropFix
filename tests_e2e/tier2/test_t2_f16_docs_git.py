@@ -86,9 +86,20 @@ def test_t2_f16_04_readme_referenced_file_paths_exist() -> None:
     for rel in required_paths:
         assert (REPO_ROOT / rel).is_file(), f"Missing core file referenced by docs: {rel}"
 
-    # Verify any explicit backend/... or frontend/... file paths mentioned in README.md exist
+    # Verify any explicit backend/... or frontend/... file paths mentioned in README.md exist.
+    # Paths that are gitignored are runtime artifacts (e.g. backend/dropfix.db,
+    # created by seed.py at runtime and required untracked by f16_02), so they
+    # only need to exist when the app has been run, not in a fresh clone.
     mentioned = re.findall(r"`((?:backend|frontend)/[A-Za-z0-9_./\-]+\.[A-Za-z0-9]+)`", readme)
     for rel in mentioned:
+        ignored = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", rel],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if ignored.returncode == 0:
+            continue
         assert (REPO_ROOT / rel).is_file(), f"README.md references non-existent file: {rel}"
 
 
