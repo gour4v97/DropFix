@@ -50,6 +50,7 @@ export function useTTS(lang: LangCode) {
       window.speechSynthesis.cancel();
     }
     setSpeaking(false);
+    setFallbackText("");
   }, []);
 
   const speak = useCallback(

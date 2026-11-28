@@ -18,7 +18,7 @@ function RecenterOnGps({ lat, lng, recenterKey }: { lat: number | null; lng: num
   const map = useMap();
   useEffect(() => {
     if (recenterKey > 0 && lat !== null && lng !== null) {
-      map.setView([lat, lng], Math.max(map.getZoom(), 15));
+      map.setView([lat, lng], Math.max(map.getZoom(), 15), { animate: false });
     }
   }, [map, lat, lng, recenterKey]);
   return null;

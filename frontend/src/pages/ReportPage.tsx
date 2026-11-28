@@ -53,6 +53,7 @@ export default function ReportPage({ lang, onLangChange }: Props) {
 
   async function handleAnalyze(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (speech.listening) speech.stop();
     const trimmed = text.trim();
     if (!trimmed) { setExtractError(t(lang, "reportEmptyError")); return; }
     setExtracting(true); setExtractError(null);
@@ -484,7 +485,7 @@ export default function ReportPage({ lang, onLangChange }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => { setLowConfConfirmed(false); setSubmitError(null); setStep("input"); }}
+              onClick={() => { tts.cancel(); setLowConfConfirmed(false); setSubmitError(null); setStep("input"); }}
               className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
             >
               {t(lang, "reportConfirmNo")}
