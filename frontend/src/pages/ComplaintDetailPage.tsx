@@ -21,6 +21,10 @@ export default function ComplaintDetailPage({ lang }: Props) {
 
   useEffect(() => {
     if (!id) return;
+    if (!/^\d+$/.test(id)) {
+      setError("Invalid complaint ID");
+      return;
+    }
     getComplaint(Number(id))
       .then(setComplaint)
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));

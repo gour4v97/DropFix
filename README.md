@@ -51,6 +51,12 @@ npm install
 npm run dev                  # opens http://localhost:5173
 ```
 
+### Tests
+```bash
+cd tests_e2e
+uv run pytest
+```
+
 ### Demo Mode
 By default, `DEMO_MODE=true` — NLP extraction uses keyword rules (no API key needed). Responses are labeled **"Simulated (Demo Mode)"** in the UI.
 
@@ -64,8 +70,8 @@ LLM_API_KEY=sk-...
 ## Demo Credentials
 No real auth — the app uses role switching:
 - **Citizen**: default view, report + verify pages
-- **Admin**: click "Enter Admin Mode" on the Admin page
-- **Verifier user ID**: `citizen_demo_1` (auto-set in localStorage)
+- **Admin**: `admin_1` (click "Admin Login" on the Admin page)
+- **Verifier user ID**: `citizen_demo_1` / `citizen_1` (auto-set in localStorage, switchable on Verify page)
 
 ## Pages
 

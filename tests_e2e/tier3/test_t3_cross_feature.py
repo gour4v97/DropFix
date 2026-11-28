@@ -122,7 +122,9 @@ def _select_demo_user(page, user_id: str) -> None:
 
 
 def _apply_filter(page, option_value: str, fallback_text_re: re.Pattern[str]) -> None:
-    sel = page.locator("select").filter(has_text=fallback_text_re).first
+    sel = page.locator("select").filter(
+        has_text=re.compile(fallback_text_re.pattern.replace(r"\b", ""), re.IGNORECASE)
+    ).first
     if sel.count() > 0:
         sel.select_option(option_value)
         return
@@ -136,15 +138,18 @@ def _marker_locator(page):
 
 
 def _transition_admin_row_status(page, be_url: str, cid: int, target_status: str) -> None:
-    row = page.locator("table tbody tr").filter(has_text=re.compile(rf"\b{cid}\b")).first
+    row = page.locator("table tbody tr").filter(
+        has_text=re.compile(rf"(?:DF-|\b){cid}(?!\d)", re.IGNORECASE)
+    ).first
     expect(row).to_be_visible(timeout=8000)
     row_select = row.locator("select").first
     if row_select.count() > 0 and row_select.is_visible():
+        row_select.select_option(target_status)
         with page.expect_response(
             lambda r: f"/complaints/{cid}/status" in r.url and r.status == 200,
             timeout=8000,
         ):
-            row_select.select_option(target_status)
+            row.locator("button").first.click()
         return
     btn_re_map = {
         "verified": re.compile(r"\bverify\b|\bverified\b", re.IGNORECASE),

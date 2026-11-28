@@ -136,7 +136,7 @@
   "adminUpdateStatus": "Update",
   "adminSelectStatus": "New status…",
   "adminLoginPrompt": "Enter admin mode to manage complaints.",
-  "adminLogin": "Enter Admin Mode",
+  "adminLogin": "Enter Admin Login",
 
   "verifyTitle": "Verify Complaints",
   "verifySubtitle": "Help confirm or flag submitted complaints.",

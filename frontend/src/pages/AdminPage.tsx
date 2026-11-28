@@ -24,14 +24,13 @@ export default function AdminPage({ lang }: Props) {
   const [pendingStatus, setPendingStatus] = useState<Record<number, string>>({});
 
   useEffect(() => {
-    if (!admin) return;
     setLoading(true);
     setError(null);
     getComplaints()
       .then(setComplaints)
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false));
-  }, [admin]);
+  }, []);
 
   const counts = useMemo(() => {
     const m: Record<string, number> = { total: complaints.length };
@@ -71,20 +70,6 @@ export default function AdminPage({ lang }: Props) {
     }
   }
 
-  if (!admin) {
-    return (
-      <section className="flex flex-col items-center justify-center gap-4 py-20">
-        <p className="text-slate-600 text-sm">{t(lang, "adminLoginPrompt")}</p>
-        <button onClick={() => setAdmin(true)}
-          className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
-          {t(lang, "adminLogin")}
-        </button>
-      </section>
-    );
-  }
-
-  if (loading) return <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p>;
-
   const kpis: [string, number][] = [
     ["adminTotal", counts.total],
     ...STATUSES.map((s) => [t(lang, `status_${s}`), counts[s] ?? 0] as [string, number]),
@@ -92,12 +77,25 @@ export default function AdminPage({ lang }: Props) {
 
   return (
     <section className="space-y-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">{t(lang, "adminTitle")}</h1>
-        <span className="rounded-full bg-teal-100 px-3 py-0.5 text-xs font-semibold text-teal-800">{t(lang, "adminBadge")}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-slate-900">{t(lang, "adminTitle")}</h1>
+          {admin && (
+            <span className="rounded-full bg-teal-100 px-3 py-0.5 text-xs font-semibold text-teal-800">{t(lang, "adminBadge")}</span>
+          )}
+        </div>
+        <select
+          value={admin ? "admin_1" : "citizen_1"}
+          onChange={(e) => setAdmin(e.target.value === "admin_1")}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+        >
+          <option value="citizen_1">citizen_1</option>
+          <option value="admin_1">admin_1</option>
+        </select>
       </div>
 
       {error && <p className="text-sm text-red-700">{error}</p>}
+      {loading ? <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p> : (<>
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -171,7 +169,11 @@ export default function AdminPage({ lang }: Props) {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((c) => (
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-500">{t(lang, "mapEmpty")}</td>
+              </tr>
+            ) : filtered.map((c) => (
               <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
                 <td className="px-4 py-2 font-medium">DF-{c.id}</td>
                 <td className="px-4 py-2">{t(lang, `category_${c.category}`)}</td>
@@ -186,15 +188,15 @@ export default function AdminPage({ lang }: Props) {
                 <td className="px-4 py-2 font-mono">{c.priority_score}</td>
                 <td className="px-4 py-2">
                   <div className="flex items-center gap-1.5">
-                    <select value={pendingStatus[c.id] ?? ""}
+                    <select disabled={!admin} value={pendingStatus[c.id] ?? ""}
                       onChange={(e) => setPendingStatus((p) => ({ ...p, [c.id]: e.target.value }))}
-                      className="rounded border border-slate-300 px-2 py-1 text-xs">
+                      className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-40">
                       <option value="">{t(lang, "adminSelectStatus")}</option>
                       {STATUSES.filter((s) => s !== c.status).map((s) => (
                         <option key={s} value={s}>{t(lang, `status_${s}`)}</option>
                       ))}
                     </select>
-                    <button disabled={!pendingStatus[c.id]} onClick={() => void handleStatusUpdate(c.id)}
+                    <button disabled={!admin || !pendingStatus[c.id]} onClick={() => void handleStatusUpdate(c.id)}
                       className="rounded bg-teal-700 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-40">
                       {t(lang, "adminUpdateStatus")}
                     </button>
@@ -205,6 +207,7 @@ export default function AdminPage({ lang }: Props) {
           </tbody>
         </table>
       </div>
+      </>)}
     </section>
   );
 }

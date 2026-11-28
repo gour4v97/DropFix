@@ -39,7 +39,7 @@ function FitBounds({ complaints }: { complaints: Complaint[] }) {
   useEffect(() => {
     if (complaints.length === 0) return;
     const bounds = L.latLngBounds(complaints.map((c) => [c.lat, c.lng]));
-    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15, animate: false });
   }, [complaints, map]);
   return null;
 }

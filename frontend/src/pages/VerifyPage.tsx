@@ -11,10 +11,13 @@ function getUserId(): string {
   return uid;
 }
 
+const DEMO_VOTERS = ["citizen_demo_1", "citizen_1", "citizen_2", "citizen_3", "citizen_4"] as const;
+
 export default function VerifyPage({ lang }: Props) {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [userId, setUserId] = useState(getUserId);
   const [feedback, setFeedback] = useState<Record<number, { ok: boolean; msg: string }>>({});
   const [busy, setBusy] = useState<Record<number, boolean>>({});
 
@@ -30,7 +33,7 @@ export default function VerifyPage({ lang }: Props) {
   async function handleVote(id: number, vote: string) {
     setBusy((p) => ({ ...p, [id]: true }));
     try {
-      const res = await verifyComplaint(id, getUserId(), vote);
+      const res = await verifyComplaint(id, userId, vote);
       setFeedback((p) => ({ ...p, [id]: { ok: true, msg: t(lang, "verifySuccess", { count: res.verification_count }) } }));
       // Update local list if status changed
       if (res.status !== "submitted") {
@@ -49,9 +52,18 @@ export default function VerifyPage({ lang }: Props) {
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{t(lang, "verifyTitle")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t(lang, "verifySubtitle")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">{t(lang, "verifyTitle")}</h1>
+          <p className="mt-1 text-sm text-slate-600">{t(lang, "verifySubtitle")}</p>
+        </div>
+        <select
+          value={userId}
+          onChange={(e) => { setUserId(e.target.value); localStorage.setItem("dropfix_user_id", e.target.value); }}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+        >
+          {DEMO_VOTERS.map((u) => <option key={u} value={u}>{u}</option>)}
+        </select>
       </div>
 
       {loading && <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p>}

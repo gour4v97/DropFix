@@ -180,10 +180,11 @@ def test_t1_f14_05_admin_status_transition_updates_db_and_ui(
             forward_btn.first.click()
     else:
         row_select = row.locator("select").first
+        row_select.select_option("forwarded_simulated")
         with page.expect_response(
             lambda r: f"/complaints/{cid}/status" in r.url and r.status == 200, timeout=8000
         ):
-            row_select.select_option("forwarded_simulated")
+            row.locator("button").first.click()
 
     expect(row).to_contain_text("Forwarded (simulated)", timeout=8000)
     detail = httpx.get(f"{be.url}/complaints/{cid}", timeout=5.0).json()

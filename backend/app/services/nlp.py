@@ -555,7 +555,7 @@ def _extract_keywords(text: str, lang: str) -> dict[str, Any]:
         confidence = 0.85 if category != "other_water" else 0.72
         missing: list[str] = []
     else:
-        confidence = 0.53 if category != "other_water" else 0.45
+        confidence = 0.65 if category != "other_water" else 0.45
         missing = ["landmark"]
 
     return _normalize_result(
