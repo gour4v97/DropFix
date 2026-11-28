@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import get_connection, init_db
+from app.routers.complaints import router as complaints_router
 from app.routers.nlp import router as nlp_router
 from app.services.nlp import is_demo_mode
 
@@ -38,6 +39,7 @@ app.add_middleware(
 )
 
 app.include_router(nlp_router)
+app.include_router(complaints_router)
 
 
 @app.get("/health")
