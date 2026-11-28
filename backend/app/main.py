@@ -7,6 +7,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import get_connection, init_db
+from app.routers.nlp import router as nlp_router
+from app.services.nlp import is_demo_mode
 
 ROOT_ENV = Path(__file__).resolve().parent.parent.parent / ".env"
 load_dotenv(ROOT_ENV, override=False)
@@ -35,10 +37,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(nlp_router)
+
 
 @app.get("/health")
 def health() -> dict:
-    demo_mode = (os.getenv("DEMO_MODE") or "true").strip().lower() in {"1", "true", "yes"}
+    demo_mode = is_demo_mode()
     with get_connection() as conn:
         count = conn.execute("SELECT COUNT(*) FROM complaints").fetchone()[0]
     return {
