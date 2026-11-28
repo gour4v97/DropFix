@@ -83,7 +83,13 @@ export default function VerifyPage({ lang }: Props) {
             </div>
             <p className="text-sm text-slate-700">{c.description}</p>
             {(c.landmark || c.landmark_en) && (
-              <p className="text-xs text-slate-500">📍 {c.landmark || c.landmark_en}</p>
+              <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                <svg className="h-3.5 w-3.5 shrink-0 text-teal-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0c0 5.4 6.5 11 6.5 11Z" />
+                  <circle cx="12" cy="10" r="2.25" />
+                </svg>
+                <span>{c.landmark || c.landmark_en}</span>
+              </p>
             )}
 
             {feedback[c.id] && (
