@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-28
 Repository: `e:\dropfix` (`origin/main`: `https://github.com/gour4v97/DropFix.git`)
-Latest pushed commit: `b312a36` (all 9 commits on `main` are pushed to `origin/main`; only `tests_e2e/` is untracked locally)
+Latest pushed commit: `95ee807` (all commits on `main` are pushed to `origin/main`; working tree clean)
 
 ---
 
@@ -58,16 +58,17 @@ Latest pushed commit: `b312a36` (all 9 commits on `main` are pushed to `origin/m
 - `README.md`: architecture, setup, demo credentials, API endpoints, future scope, technical notes
 - `.env.example`: `DEMO_MODE`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `CORS_ORIGINS`, `DATABASE_PATH`
 
-### Local E2E Test Suite (Untracked in `tests_e2e/`)
+### E2E Test Suite (tracked in `tests_e2e/`, pushed to GitHub)
 - Tier 1 (`tests_e2e/tier1/`), Tier 2 (`tests_e2e/tier2/`), Tier 3 (`tests_e2e/tier3/`), Tier 4 (`tests_e2e/tier4/`), plus helpers (`tests_e2e/helpers/`)
 
 ---
 
 ## Remaining / Pending
 
-### Verification & Polish Items (from M4/M5 queue)
-- [ ] Run full verification pass on `MapPage.tsx`, `ComplaintDetailPage.tsx`, `VerifyPage.tsx`, and `AdminPage.tsx` against `tests_e2e/` (check `POST /complaints/{id}/verify` contract, `status_history` field naming, admin empty-state, and catch-all route handling)
-- [ ] Commit or gitignore `tests_e2e/` if desired (currently untracked locally)
+### Verification & Polish Items
+- [x] Full verification pass on Map, Detail, Verify and Admin pages against `tests_e2e/` (`edfd04d`, `a3a09de`, `95ee807`)
+- [x] `tests_e2e/` committed and pushed
+- [ ] Final manual run before submission: `pytest` (backend + e2e) and `npm run build`
 
 ### Nice-to-Have / Future Scope (intentionally skipped for 1-day scope)
 - [ ] Heatmap visualization of complaint hotspots
@@ -80,6 +81,9 @@ Latest pushed commit: `b312a36` (all 9 commits on `main` are pushed to `origin/m
 
 ## Git Commit History
 ```
+95ee807 fix: confirm-only verification count, clean merge timeline, live priority
+edfd04d fix: e2e verification pass
+a3a09de fix: readme typo, error handling, 404 route
 b312a36 m3: fix map unmount race, tts cancel reset, mic stop, favicon
 408b15f m3: verify and harden report flow, duplicate merge, priority score
 2bc09ff m2: align phase 1-2 contracts, restore home health card, add test_nlp
