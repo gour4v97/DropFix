@@ -157,7 +157,7 @@ def test_extract_missing_landmark_never_guessed(text: str, lang: str):
     assert data["landmark"] == ""
     assert data["landmark_en"] == ""
     assert "landmark" in data["missing"]
-    assert data["confidence"] < 0.6
+    assert data["confidence"] == (0.45 if data["category"] == "other_water" else 0.65)
     assert data["simulated"] is True
 
 

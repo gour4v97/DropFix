@@ -497,7 +497,11 @@ export default function ReportPage({ lang, onLangChange }: Props) {
       {/* STEP: submitted */}
       {step === "submitted" && submitResult && (
         <div className="rounded-xl border border-green-200 bg-green-50 p-8 shadow-sm text-center space-y-4">
-          <div className="text-4xl">✅</div>
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+          </div>
           <h2 className="text-2xl font-bold text-green-900">{t(lang, "reportSubmittedTitle")}</h2>
           <p className="text-lg font-semibold text-green-800">{t(lang, "reportSubmittedId", { id: submitResult.id })}</p>
           {submitResult.merged && <p className="text-sm font-medium text-green-700">{t(lang, "reportMerged", { id: submitResult.id })}</p>}
