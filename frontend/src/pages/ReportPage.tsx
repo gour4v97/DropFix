@@ -1,65 +1,140 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
+import L from "leaflet";
 import { useSpeech } from "../hooks/useSpeech";
 import { useTTS } from "../hooks/useTTS";
 import { t } from "../i18n";
 import { LANGS, type LangCode } from "../i18n/langs";
-import { extractNlp, type NlpExtraction } from "../lib/api";
+import { extractNlp, createComplaint, type NlpExtraction } from "../lib/api";
+import WaveformAnimation from "../components/WaveformAnimation";
 
-interface ReportPageProps {
-  lang: LangCode;
-  onLangChange: (lang: LangCode) => void;
+import iconUrl from "leaflet/dist/images/marker-icon.png";
+import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
+import shadowUrl from "leaflet/dist/images/marker-shadow.png";
+L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl });
+
+type Step = "input" | "extraction" | "location" | "confirm" | "submitted";
+
+interface Props { lang: LangCode; onLangChange: (l: LangCode) => void; }
+
+function LocationPicker({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+  useMapEvents({ click(e) { onPick(e.latlng.lat, e.latlng.lng); } });
+  return null;
 }
 
-export default function ReportPage({ lang, onLangChange }: ReportPageProps) {
+export default function ReportPage({ lang, onLangChange }: Props) {
   const speech = useSpeech(lang);
   const tts = useTTS(lang);
 
+  const [step, setStep] = useState<Step>("input");
   const [text, setText] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [extraction, setExtraction] = useState<NlpExtraction | null>(null);
 
+  // landmark fill-in
+  const [landmarkInput, setLandmarkInput] = useState("");
+
+  // location
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+
+  // submit
+  const [submitting, setSubmitting] = useState(false);
+  const [submitResult, setSubmitResult] = useState<{ merged: boolean; id: number } | null>(null);
+
   useEffect(() => {
-    if (speech.transcript) {
-      setText(speech.transcript);
-    }
+    if (speech.transcript) setText(speech.transcript);
   }, [speech.transcript]);
 
-  async function handleAnalyze(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleAnalyze(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed) {
-      setExtractError(t(lang, "reportEmptyError"));
-      return;
-    }
-
-    setExtracting(true);
-    setExtractError(null);
+    if (!trimmed) { setExtractError(t(lang, "reportEmptyError")); return; }
+    setExtracting(true); setExtractError(null);
     try {
       const result = await extractNlp(trimmed, lang);
       setExtraction(result);
       if (result.missing.includes("landmark")) {
-        tts.speak(t(lang, "ttsPromptSample"));
+        tts.speak(t(lang, "reportLandmarkPrompt"));
+        setStep("extraction"); // show extraction + landmark prompt
       } else {
-        tts.speak(
-          `${t(lang, `category_${result.category}`)} — ${result.landmark || result.description}`,
-        );
+        tts.speak(`${t(lang, `category_${result.category}`)} — ${result.landmark || result.description}`);
+        setStep("extraction");
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      setExtractError(t(lang, "reportExtractError", { message }));
-    } finally {
-      setExtracting(false);
-    }
+      setExtractError(t(lang, "reportExtractError", { message: err instanceof Error ? err.message : String(err) }));
+    } finally { setExtracting(false); }
   }
 
-  function handleClear() {
-    speech.reset();
-    tts.cancel();
-    setText("");
-    setExtractError(null);
-    setExtraction(null);
+  function handleLandmarkSubmit() {
+    if (!extraction || !landmarkInput.trim()) return;
+    setExtraction({ ...extraction, landmark: landmarkInput.trim(), landmark_en: landmarkInput.trim(), missing: extraction.missing.filter(m => m !== "landmark"), confidence: Math.max(extraction.confidence, 0.7) });
+    setStep("location");
   }
+
+  function handleGps() {
+    if (!navigator.geolocation) return;
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setLat(pos.coords.latitude); setLng(pos.coords.longitude); setGpsLoading(false); },
+      () => { setGpsLoading(false); },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
+  function goToConfirm() {
+    if (lat === null || lng === null || !extraction) return;
+    const summary = t(lang, "reportConfirmSummary", {
+      category: t(lang, `category_${extraction.category}`),
+      urgency: t(lang, `urgency_${extraction.urgency}`),
+      landmark: extraction.landmark || "—",
+      lat: lat.toFixed(5), lng: lng.toFixed(5),
+    });
+    tts.speak(summary + " " + t(lang, "reportConfirmQuestion"));
+    setStep("confirm");
+  }
+
+  async function handleSubmit() {
+    if (!extraction || lat === null || lng === null) return;
+    setSubmitting(true);
+    try {
+      const res = await createComplaint({
+        category: extraction.category,
+        description: extraction.description,
+        language: extraction.language,
+        lat, lng,
+        landmark: extraction.landmark,
+        landmark_en: extraction.landmark_en,
+        urgency: extraction.urgency,
+        confidence: extraction.confidence,
+      });
+      setSubmitResult({ merged: res.merged, id: res.id });
+      const msg = res.merged
+        ? t(lang, "reportMerged", { id: res.id })
+        : t(lang, "reportSubmittedId", { id: res.id });
+      tts.speak(msg);
+      setStep("submitted");
+    } catch { /* ignore */ } finally { setSubmitting(false); }
+  }
+
+  function handleReset() {
+    speech.reset(); tts.cancel();
+    setText(""); setExtraction(null); setExtractError(null);
+    setLandmarkInput(""); setLat(null); setLng(null);
+    setSubmitResult(null); setStep("input");
+  }
+
+  // Step indicators
+  const steps: { key: Step; label: string }[] = [
+    { key: "input", label: t(lang, "reportStepInput") },
+    { key: "extraction", label: t(lang, "reportStepExtraction") },
+    { key: "location", label: t(lang, "reportStepLocation") },
+    { key: "confirm", label: t(lang, "reportStepConfirm") },
+    { key: "submitted", label: t(lang, "reportStepSubmitted") },
+  ];
+  const stepIdx = steps.findIndex(s => s.key === step);
 
   return (
     <section className="space-y-5">
@@ -68,219 +143,184 @@ export default function ReportPage({ lang, onLangChange }: ReportPageProps) {
           <h1 className="text-2xl font-bold text-slate-900">{t(lang, "reportTitle")}</h1>
           <p className="mt-1 text-sm text-slate-600">{t(lang, "reportSubtitle")}</p>
         </div>
-
-        <div
-          className="flex items-center gap-1.5"
-          role="group"
-          aria-label={t(lang, "languageLabel")}
-        >
+        <div className="flex items-center gap-1.5" role="group" aria-label={t(lang, "languageLabel")}>
           {(Object.keys(LANGS) as LangCode[]).map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => onLangChange(code)}
-              aria-pressed={lang === code}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                lang === code
-                  ? "bg-teal-700 text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-              }`}
-            >
+            <button key={code} type="button" onClick={() => onLangChange(code)} aria-pressed={lang === code}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${lang === code ? "bg-teal-700 text-white" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"}`}>
               {LANGS[code].label}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <button
-            type="button"
-            disabled={!speech.supported}
-            onClick={() => (speech.listening ? speech.stop() : speech.start())}
-            aria-label={t(lang, speech.listening ? "micStop" : "micStart")}
-            aria-pressed={speech.listening}
-            className={`flex h-24 w-24 items-center justify-center rounded-full text-sm font-semibold text-white shadow-md transition focus:outline-none focus:ring-4 focus:ring-teal-200 disabled:cursor-not-allowed disabled:bg-slate-300 ${
-              speech.listening
-                ? "animate-pulse bg-rose-600 ring-4 ring-rose-200 hover:bg-rose-700"
-                : "bg-gradient-to-br from-blue-600 to-teal-600 hover:from-blue-700 hover:to-teal-700"
-            }`}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-9 w-9"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z"
-              />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"
-              />
-            </svg>
-          </button>
+      {/* Step indicator */}
+      <div className="flex gap-1 text-xs font-medium">
+        {steps.map((s, i) => (
+          <div key={s.key} className={`flex-1 rounded-full py-1 text-center ${i <= stepIdx ? "bg-teal-700 text-white" : "bg-slate-200 text-slate-500"}`}>
+            {s.label}
+          </div>
+        ))}
+      </div>
 
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-slate-800">
-              {speech.listening
-                ? t(lang, "micListening")
-                : t(lang, speech.supported ? "micStart" : "micUnsupported")}
-            </p>
-            {speech.confidence !== null && (
-              <p className="text-xs font-medium text-teal-700">
-                {t(lang, "speechConfidence", { pct: Math.round(speech.confidence * 100) })}
+      {/* STEP: input */}
+      {step === "input" && (
+        <>
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-col items-center gap-4 text-center">
+              <button type="button" disabled={!speech.supported}
+                onClick={() => speech.listening ? speech.stop() : speech.start()}
+                className={`relative flex h-24 w-24 items-center justify-center rounded-full text-sm font-semibold text-white shadow-md transition disabled:cursor-not-allowed disabled:bg-slate-300 ${speech.listening ? "bg-rose-600" : "bg-gradient-to-br from-blue-600 to-teal-600 hover:from-blue-700 hover:to-teal-700"}`}>
+                {speech.listening && <WaveformAnimation />}
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="relative h-9 w-9">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8" />
+                </svg>
+              </button>
+              <p className="text-sm font-medium text-slate-800">
+                {speech.listening ? t(lang, "micListening") : t(lang, speech.supported ? "micStart" : "micUnsupported")}
               </p>
-            )}
+              {speech.confidence !== null && (
+                <p className="text-xs font-medium text-teal-700">{t(lang, "speechConfidence", { pct: Math.round(speech.confidence * 100) })}</p>
+              )}
+              {speech.interimTranscript && (
+                <div className="w-full rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-left text-sm text-teal-900">
+                  <span className="font-semibold">{t(lang, "interimLabel")} </span><span>{speech.interimTranscript}</span>
+                </div>
+              )}
+              {speech.error && <p className="w-full rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">{t(lang, "micError", { code: speech.error })}</p>}
+            </div>
+          </div>
+          <form onSubmit={(e) => void handleAnalyze(e)} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div>
+              <label htmlFor="report-desc" className="block text-sm font-semibold text-slate-800">{t(lang, "reportTextLabel")}</label>
+              <textarea id="report-desc" rows={4} value={text} onChange={(e) => setText(e.target.value)}
+                placeholder={t(lang, "reportTextPlaceholder")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200" />
+            </div>
+            {extractError && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{extractError}</div>}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={extracting} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+                {t(lang, extracting ? "reportAnalyzing" : "reportAnalyze")}
+              </button>
+              <button type="button" onClick={handleReset} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                {t(lang, "reportClear")}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+
+      {/* STEP: extraction */}
+      {step === "extraction" && extraction && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900">{t(lang, "nlpResultTitle")}</h2>
+              {extraction.simulated && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">{t(lang, "nlpSimulatedBadge")}</span>}
+            </div>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpCategory")}</dt><dd className="mt-1 font-semibold">{t(lang, `category_${extraction.category}`)}</dd></div>
+              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpUrgency")}</dt><dd className="mt-1 font-semibold">{t(lang, `urgency_${extraction.urgency}`)}</dd></div>
+              <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2"><dt className="text-slate-500">{t(lang, "nlpDescription")}</dt><dd className="mt-1 font-medium">{extraction.description}</dd></div>
+              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpLandmark")}</dt><dd className="mt-1 font-semibold">{extraction.landmark || t(lang, "nlpNoneMissing")}</dd></div>
+              <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpConfidence")}</dt><dd className="mt-1 font-semibold">{Math.round(extraction.confidence * 100)}%</dd></div>
+            </dl>
           </div>
 
-          {speech.interimTranscript && (
-            <div className="w-full rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-left text-sm text-teal-900">
-              <span className="font-semibold">{t(lang, "interimLabel")} </span>
-              <span>{speech.interimTranscript}</span>
+          {extraction.missing.includes("landmark") ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
+              <label className="block text-sm font-semibold text-slate-800">{t(lang, "reportLandmarkPrompt")}</label>
+              <input type="text" value={landmarkInput} onChange={(e) => setLandmarkInput(e.target.value)}
+                placeholder={t(lang, "reportLandmarkPlaceholder")}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200" />
+              <button onClick={handleLandmarkSubmit} disabled={!landmarkInput.trim()}
+                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+                {t(lang, "reportLandmarkContinue")}
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => setStep("location")}
+              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
+              {t(lang, "reportLocationContinue")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* STEP: location */}
+      {step === "location" && (
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900">{t(lang, "reportLocationTitle")}</h2>
+          <div className="flex flex-wrap gap-3">
+            <button onClick={handleGps} disabled={gpsLoading}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+              {gpsLoading ? "…" : t(lang, "reportLocationGps")}
+            </button>
+          </div>
+          <p className="text-sm text-slate-500">{t(lang, "reportLocationTapMap")}</p>
+          <div className="overflow-hidden rounded-xl border border-slate-200" style={{ height: 300 }}>
+            <MapContainer center={[13.08, 80.27]} zoom={12} style={{ height: "100%", width: "100%" }}>
+              <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <LocationPicker onPick={(la, ln) => { setLat(la); setLng(ln); }} />
+              {lat !== null && lng !== null && <Marker position={[lat, lng]} />}
+            </MapContainer>
+          </div>
+          {lat !== null && lng !== null && (
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <span className="text-slate-500">{t(lang, "reportLocationLat")}: <strong>{lat.toFixed(5)}</strong></span>
+              <span className="text-slate-500">{t(lang, "reportLocationLng")}: <strong>{lng.toFixed(5)}</strong></span>
+              <button onClick={goToConfirm} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800">
+                {t(lang, "reportLocationContinue")}
+              </button>
             </div>
           )}
+        </div>
+      )}
 
-          {speech.error && (
-            <p className="w-full rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-              {t(lang, "micError", { code: speech.error })}
-            </p>
+      {/* STEP: confirm */}
+      {step === "confirm" && extraction && (
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900">{t(lang, "reportConfirmTitle")}</h2>
+          {extraction.confidence < 0.6 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              {t(lang, "reportLowConfidenceWarning", { pct: Math.round(extraction.confidence * 100) })}
+            </div>
           )}
-
-          <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() =>
-                tts.speaking ? tts.cancel() : tts.speak(t(lang, "ttsPromptSample"))
-              }
-              className="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              {t(lang, tts.speaking ? "ttsStop" : "ttsSpeakPrompt")}
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpCategory")}</dt><dd className="mt-1 font-semibold">{t(lang, `category_${extraction.category}`)}</dd></div>
+            <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpUrgency")}</dt><dd className="mt-1 font-semibold">{t(lang, `urgency_${extraction.urgency}`)}</dd></div>
+            <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpLandmark")}</dt><dd className="mt-1 font-semibold">{extraction.landmark || "—"}</dd></div>
+            <div className="rounded-lg bg-slate-50 p-3"><dt className="text-slate-500">{t(lang, "nlpConfidence")}</dt><dd className="mt-1 font-semibold">{Math.round(extraction.confidence * 100)}%</dd></div>
+            <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2"><dt className="text-slate-500">{t(lang, "nlpDescription")}</dt><dd className="mt-1 font-medium">{extraction.description}</dd></div>
+          </dl>
+          {(!tts.hasVoice || tts.fallbackText) && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+              <span className="font-semibold">{t(lang, "ttsFallbackLabel")}: </span>{tts.fallbackText}
+            </div>
+          )}
+          <p className="text-sm font-medium text-slate-800">{t(lang, "reportConfirmQuestion")}</p>
+          <div className="flex gap-3">
+            <button onClick={() => void handleSubmit()} disabled={submitting}
+              className="rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+              {submitting ? t(lang, "reportSubmitting") : t(lang, "reportConfirmYes")}
+            </button>
+            <button onClick={() => setStep("input")} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+              {t(lang, "reportConfirmNo")}
             </button>
           </div>
         </div>
+      )}
 
-        {(!tts.hasVoice || tts.fallbackText) && (
-          <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-            {!tts.hasVoice && (
-              <p className="text-xs font-medium text-blue-800">
-                {t(lang, "ttsNoVoice", { lang: LANGS[lang].label })}
-              </p>
-            )}
-            {tts.fallbackText && (
-              <p className={!tts.hasVoice ? "mt-1" : ""}>
-                <span className="font-semibold">{t(lang, "ttsFallbackLabel")}: </span>
-                <span>{tts.fallbackText}</span>
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-
-      <form
-        onSubmit={(e) => void handleAnalyze(e)}
-        className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-      >
-        <div>
-          <label
-            htmlFor="report-description"
-            className="block text-sm font-semibold text-slate-800"
-          >
-            {t(lang, "reportTextLabel")}
-          </label>
-          <textarea
-            id="report-description"
-            rows={4}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={t(lang, "reportTextPlaceholder")}
-            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200"
-          />
-        </div>
-
-        {extractError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-            {extractError}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="submit"
-            disabled={extracting}
-            className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {t(lang, extracting ? "reportAnalyzing" : "reportAnalyze")}
+      {/* STEP: submitted */}
+      {step === "submitted" && submitResult && (
+        <div className="rounded-xl border border-green-200 bg-green-50 p-8 shadow-sm text-center space-y-4">
+          <div className="text-4xl">✅</div>
+          <h2 className="text-2xl font-bold text-green-900">{t(lang, "reportSubmittedTitle")}</h2>
+          <p className="text-lg font-semibold text-green-800">{t(lang, "reportSubmittedId", { id: submitResult.id })}</p>
+          {submitResult.merged && <p className="text-sm text-green-700">{t(lang, "reportMerged", { id: submitResult.id })}</p>}
+          <button onClick={handleReset} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
+            {t(lang, "reportNewReport")}
           </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            {t(lang, "reportClear")}
-          </button>
-        </div>
-      </form>
-
-      {extraction && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-slate-900">{t(lang, "nlpResultTitle")}</h2>
-            {extraction.simulated && (
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                {t(lang, "nlpSimulatedBadge")}
-              </span>
-            )}
-          </div>
-
-          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-            <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-slate-500">{t(lang, "nlpCategory")}</dt>
-              <dd className="mt-1 font-semibold text-slate-900">
-                {t(lang, `category_${extraction.category}`)}
-              </dd>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-slate-500">{t(lang, "nlpUrgency")}</dt>
-              <dd className="mt-1 font-semibold text-slate-900">
-                {t(lang, `urgency_${extraction.urgency}`)}
-              </dd>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2">
-              <dt className="text-slate-500">{t(lang, "nlpDescription")}</dt>
-              <dd className="mt-1 font-medium text-slate-900">{extraction.description}</dd>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-slate-500">{t(lang, "nlpLandmark")}</dt>
-              <dd className="mt-1 font-semibold text-slate-900">
-                {extraction.landmark
-                  ? extraction.landmark_en && extraction.landmark_en !== extraction.landmark
-                    ? `${extraction.landmark} (${extraction.landmark_en})`
-                    : extraction.landmark
-                  : t(lang, "nlpNoneMissing")}
-              </dd>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <dt className="text-slate-500">{t(lang, "nlpConfidence")}</dt>
-              <dd className="mt-1 font-semibold text-slate-900">
-                {Math.round(extraction.confidence * 100)}%
-              </dd>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2">
-              <dt className="text-slate-500">{t(lang, "nlpMissing")}</dt>
-              <dd className="mt-1 font-semibold text-slate-900">
-                {extraction.missing.length > 0
-                  ? extraction.missing.join(", ")
-                  : t(lang, "nlpNoneMissing")}
-              </dd>
-            </div>
-          </dl>
         </div>
       )}
     </section>

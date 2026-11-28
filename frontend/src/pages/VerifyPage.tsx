@@ -1,0 +1,92 @@
+import { useEffect, useState } from "react";
+import { t } from "../i18n";
+import type { LangCode } from "../i18n/langs";
+import { getComplaints, verifyComplaint, type Complaint } from "../lib/api";
+
+interface Props { lang: LangCode; }
+
+function getUserId(): string {
+  let uid = localStorage.getItem("dropfix_user_id");
+  if (!uid) { uid = "citizen_demo_1"; localStorage.setItem("dropfix_user_id", uid); }
+  return uid;
+}
+
+export default function VerifyPage({ lang }: Props) {
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState<Record<number, { ok: boolean; msg: string }>>({});
+  const [busy, setBusy] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    setLoading(true);
+    getComplaints({ status: "submitted" }).then(setComplaints).finally(() => setLoading(false));
+  }, []);
+
+  async function handleVote(id: number, vote: string) {
+    setBusy((p) => ({ ...p, [id]: true }));
+    try {
+      const res = await verifyComplaint(id, getUserId(), vote);
+      setFeedback((p) => ({ ...p, [id]: { ok: true, msg: t(lang, "verifySuccess", { count: res.verification_count }) } }));
+      // Update local list if status changed
+      if (res.status !== "submitted") {
+        setComplaints((prev) => prev.filter((c) => c.id !== id));
+      } else {
+        setComplaints((prev) => prev.map((c) => c.id === id ? { ...c, verification_count: res.verification_count } : c));
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const is409 = msg.includes("409") || msg.toLowerCase().includes("already");
+      setFeedback((p) => ({ ...p, [id]: { ok: false, msg: is409 ? t(lang, "verifyAlreadyDone") : t(lang, "verifyError", { message: msg }) } }));
+    } finally {
+      setBusy((p) => ({ ...p, [id]: false }));
+    }
+  }
+
+  return (
+    <section className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">{t(lang, "verifyTitle")}</h1>
+        <p className="mt-1 text-sm text-slate-600">{t(lang, "verifySubtitle")}</p>
+      </div>
+
+      {loading && <p className="text-sm text-slate-500">Loading...</p>}
+      {!loading && complaints.length === 0 && (
+        <p className="text-sm text-slate-500">{t(lang, "verifyEmpty")}</p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {complaints.map((c) => (
+          <div key={c.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-semibold text-slate-900">{t(lang, `category_${c.category}`)}</h3>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                {t(lang, "verifyVerifications", { count: c.verification_count })}
+              </span>
+            </div>
+            <p className="text-sm text-slate-700">{c.description}</p>
+            {(c.landmark || c.landmark_en) && (
+              <p className="text-xs text-slate-500">📍 {c.landmark || c.landmark_en}</p>
+            )}
+
+            {feedback[c.id] && (
+              <p className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                feedback[c.id].ok ? "bg-green-50 text-green-800 border border-green-200" : "bg-red-50 text-red-800 border border-red-200"
+              }`}>{feedback[c.id].msg}</p>
+            )}
+
+            <div className="flex gap-2">
+              <button disabled={busy[c.id]} onClick={() => void handleVote(c.id, "confirm")}
+                className="rounded-lg bg-teal-700 px-4 py-1.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">
+                {t(lang, "verifyConfirm")}
+              </button>
+              <button disabled={busy[c.id]} onClick={() => void handleVote(c.id, "incorrect")}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+                {t(lang, "verifyIncorrect")}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
