@@ -28,7 +28,7 @@ def test_t2_f3_02_seed_initializes_schema_on_brand_new_db_path(tmp_path: Path) -
     res = run_seed(fresh_db)
     assert res.returncode == 0, f"seed.py failed on fresh path: {res.stderr}\n{res.stdout}"
     assert fresh_db.is_file()
-    assert list_tables(fresh_db) == {"complaints", "status_history", "verifications"}
+    assert list_tables(fresh_db) == {"complaints", "status_history", "verifications", "users"}
     assert count_rows(fresh_db, "complaints") == 20
 
 

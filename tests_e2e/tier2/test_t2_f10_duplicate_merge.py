@@ -5,6 +5,7 @@ import sqlite3
 
 import httpx
 import pytest
+from helpers.ui import auth_headers
 
 from helpers.db_inspect import haversine_meters
 
@@ -124,6 +125,7 @@ def test_t2_f10_04_resolved_complaint_within_10m_does_not_merge(
     patch = api_empty.patch(
         f"/complaints/{cid1}/status",
         json={"status": "resolved", "changed_by": "admin_1", "note": "Fixed"},
+        headers=auth_headers(str(api_empty.base_url)),
     )
     assert patch.status_code == 200
 
@@ -184,6 +186,7 @@ def test_t2_f10_06_all_open_non_resolved_statuses_merge(api_empty: httpx.Client)
         p = api_empty.patch(
             f"/complaints/{cid}/status",
             json={"status": status, "changed_by": "admin_1", "note": f"Moved to {status}"},
+            headers=auth_headers(str(api_empty.base_url)),
         )
         assert p.status_code == 200
 

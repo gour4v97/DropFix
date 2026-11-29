@@ -33,6 +33,9 @@
   "micStart": "बोलना शुरू करें",
   "micStop": "सुनना बंद करें",
   "micListening": "सुन रहा है...",
+  "micListeningTapStop": "सुन रहा है… रोकने के लिए फिर टैप करें",
+  "micTranscribing": "ऑडियो को टेक्स्ट में बदल रहा है…",
+  "micTranscribeFailed": "वॉइस विफल, कृपया टाइप करें",
   "micUnsupported": "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। नीचे दिए गए टेक्स्ट बॉक्स का उपयोग करें।",
   "micError": "माइक्रोफ़ोन त्रुटि: {{code}}",
   "speechConfidence": "आवाज़ विश्वसनीयता: {{pct}}%",
@@ -61,7 +64,6 @@
   "urgency_low": "कम",
   "urgency_medium": "मध्यम",
   "urgency_high": "अधिक",
-
   "heroTitle": "अपनी आवाज़ से पानी की समस्या दर्ज करें",
   "heroSubtitle": "बोलें, सत्यापित करें, ट्रैक करें — सरल नागरिक जल शिकायत प्रणाली।",
   "featureVoice": "वॉइस शिकायत",
@@ -71,7 +73,6 @@
   "featureTrack": "स्थिति ट्रैकिंग",
   "featureTrackDesc": "अपनी शिकायत को दर्ज से समाधान तक ट्रैक करें।",
   "heroCta": "अभी शिकायत दर्ज करें",
-
   "reportLandmarkPrompt": "कृपया नज़दीकी पहचान स्थल बताएं:",
   "reportLandmarkPlaceholder": "उदा: अन्ना नगर टावर के पास",
   "reportLandmarkContinue": "आगे बढ़ें",
@@ -101,7 +102,6 @@
   "reportStepLocation": "स्थान",
   "reportStepConfirm": "पुष्टि",
   "reportStepSubmitted": "पूर्ण",
-
   "mapTitle": "शिकायत नक्शा",
   "mapFilterCategory": "श्रेणी",
   "mapFilterStatus": "स्थिति",
@@ -109,7 +109,6 @@
   "mapLoading": "शिकायतें लोड हो रही हैं...",
   "mapEmpty": "कोई शिकायत नहीं मिली।",
   "mapViewDetail": "विवरण देखें",
-
   "detailTitle": "शिकायत #{{id}}",
   "detailCategory": "श्रेणी",
   "detailDescription": "विवरण",
@@ -124,7 +123,6 @@
   "detailTimeline": "स्थिति समयरेखा",
   "detailBack": "नक्शे पर वापसी",
   "detailChangedBy": "{{who}} द्वारा",
-
   "adminTitle": "प्रशासन डैशबोर्ड",
   "adminBadge": "डेमो प्रशासक",
   "adminTotal": "कुल",
@@ -137,7 +135,6 @@
   "adminSelectStatus": "नई स्थिति…",
   "adminLoginPrompt": "शिकायतें प्रबंधित करने के लिए प्रशासन मोड में प्रवेश करें।",
   "adminLogin": "प्रशासन मोड",
-
   "verifyTitle": "शिकायतें सत्यापित करें",
   "verifySubtitle": "दर्ज शिकायतों की पुष्टि या विरोध करें।",
   "verifyConfirm": "पुष्टि करें",
@@ -146,5 +143,24 @@
   "verifySuccess": "वोट दर्ज हुआ। सत्यापन: {{count}}",
   "verifyError": "सत्यापन विफल: {{message}}",
   "verifyEmpty": "अभी कोई असत्यापित शिकायत नहीं है।",
-  "verifyVerifications": "{{count}} सत्यापन"
+  "verifyVerifications": "{{count}} सत्यापन",
+  "navLogin": "लॉगिन",
+  "navLogout": "लॉगआउट",
+  "authLoginTitle": "वापसी पर स्वागत है",
+  "authRegisterTitle": "अपना खाता बनाएं",
+  "authSubtitle": "पानी के रिसाव की रिपोर्ट, सत्यापन और ट्रैकिंग के लिए साइन इन करें।",
+  "authTabLogin": "लॉगिन",
+  "authTabRegister": "साइन अप",
+  "authName": "पूरा नाम",
+  "authEmail": "ईमेल",
+  "authPassword": "पासवर्ड",
+  "authLoginBtn": "लॉगिन",
+  "authRegisterBtn": "खाता बनाएं",
+  "authWait": "कृपया प्रतीक्षा करें…",
+  "authFillAll": "कृपया सभी फ़ील्ड भरें।",
+  "authDemoTitle": "डेमो खाते",
+  "authDemoCitizen": "नागरिक डेमो",
+  "authDemoAdmin": "एडमिन डेमो",
+  "authHello": "नमस्ते, {{name}}",
+  "authRequired": "जारी रखने के लिए कृपया लॉगिन करें।"
 }

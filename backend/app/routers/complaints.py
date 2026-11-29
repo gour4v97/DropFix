@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, field_validator
 
+from app.auth import current_user, require_admin
 from app.db import get_connection
 from app.services.duplicate import find_duplicate
 from app.services.priority import compute_priority
@@ -41,7 +42,7 @@ class StatusUpdate(BaseModel):
 
 
 class VerifyBody(BaseModel):
-    user_id: str
+    user_id: str = "token"
     vote: Literal["confirm", "incorrect"]
 
     @field_validator("user_id")
@@ -152,7 +153,7 @@ def get_complaint(complaint_id: int):
 
 
 @router.patch("/{complaint_id}/status")
-def update_status(complaint_id: int, body: StatusUpdate):
+def update_status(complaint_id: int, body: StatusUpdate, _: dict = Depends(require_admin)):
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         row = conn.execute("SELECT id FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
@@ -168,7 +169,8 @@ def update_status(complaint_id: int, body: StatusUpdate):
 
 
 @router.post("/{complaint_id}/verify")
-def verify_complaint(complaint_id: int, body: VerifyBody):
+def verify_complaint(complaint_id: int, body: VerifyBody, user: dict = Depends(current_user)):
+    voter_id = f"user_{user['id']}"
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         row = conn.execute("SELECT * FROM complaints WHERE id = ?", (complaint_id,)).fetchone()
@@ -177,7 +179,7 @@ def verify_complaint(complaint_id: int, body: VerifyBody):
         try:
             conn.execute(
                 "INSERT INTO verifications (complaint_id, user_id, vote, created_at) VALUES (?, ?, ?, ?)",
-                (complaint_id, body.user_id, body.vote, now),
+                (complaint_id, voter_id, body.vote, now),
             )
         except Exception:
             raise HTTPException(409, "User already verified this complaint")

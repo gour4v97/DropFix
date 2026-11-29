@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import httpx
 from playwright.sync_api import Locator, Page, expect
 
 TAMIL_RE = re.compile(r"[\u0B80-\u0BFF]")
@@ -118,6 +119,27 @@ def click_leaflet_map(page: Page, offset_x: int = 120, offset_y: int = 120) -> N
     box = map_el.bounding_box()
     assert box is not None and box["width"] > 0 and box["height"] > 0
     page.mouse.click(box["x"] + offset_x, box["y"] + offset_y)
+
+
+def get_auth_token(base_url: str, email: str, password: str, name: str | None = None) -> str:
+    r = httpx.post(f"{base_url}/auth/login", json={"email": email, "password": password}, timeout=5.0)
+    if r.status_code == 401 and name:
+        r = httpx.post(
+            f"{base_url}/auth/register",
+            json={"name": name, "email": email, "password": password},
+            timeout=5.0,
+        )
+    r.raise_for_status()
+    return r.json()["token"]
+
+
+def auth_headers(base_url: str, email: str = "admin@dropfix.demo", password: str = "admin123", name: str | None = None) -> dict[str, str]:
+    return {"Authorization": f"Bearer {get_auth_token(base_url, email, password, name)}"}
+
+
+def login_browser(page: Page, base_url: str, email: str = "admin@dropfix.demo", password: str = "admin123", name: str | None = None) -> None:
+    token = get_auth_token(base_url, email, password, name)
+    page.evaluate("t => localStorage.setItem('dropfix_token', t)", token)
 
 
 def wait_for_leaflet_ready(page: Page) -> Locator:

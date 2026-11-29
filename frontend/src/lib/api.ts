@@ -54,6 +54,16 @@ export async function extractNlp(text: string, lang: LangCode): Promise<NlpExtra
   return res.json() as Promise<NlpExtraction>;
 }
 
+export async function transcribeAudio(blob: Blob, lang: LangCode): Promise<{ text: string }> {
+  const form = new FormData();
+  form.append("file", blob, "recording.webm");
+  form.append("lang", lang);
+  return jsonOrThrow<{ text: string }>(await fetch(`${API_BASE}/nlp/transcribe`, {
+    method: "POST",
+    body: form,
+  }));
+}
+
 /* ── Complaint types ── */
 
 export interface Complaint {
@@ -78,6 +88,23 @@ export interface CreateComplaintResponse extends Complaint { merged: boolean; }
 
 /* ── Complaint API ── */
 
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function authHeaders(): Record<string, string> {
+  try {
+    const token = localStorage.getItem("dropfix_token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function jsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
@@ -88,7 +115,7 @@ async function jsonOrThrow<T>(res: Response): Promise<T> {
         detail = body.detail.map((d: { msg?: string }) => d.msg ?? "").filter(Boolean).join("; ") || detail;
       }
     } catch { /* ignore */ }
-    throw new Error(detail);
+    throw new ApiError(res.status, detail);
   }
   return res.json() as Promise<T>;
 }
@@ -118,7 +145,7 @@ export async function updateComplaintStatus(
 ): Promise<Complaint> {
   return jsonOrThrow<Complaint>(await fetch(`${API_BASE}/complaints/${id}/status`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ status, changed_by: changed_by ?? "admin", note: note ?? "" }),
   }));
 }
@@ -128,7 +155,34 @@ export async function verifyComplaint(
 ): Promise<{ verification_count: number; status: string }> {
   return jsonOrThrow<{ verification_count: number; status: string }>(await fetch(`${API_BASE}/complaints/${id}/verify`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ user_id, vote }),
+  }));
+}
+
+/* ── Auth API ── */
+
+export interface AuthUser { id: number; name: string; email: string; role: "citizen" | "admin"; }
+export interface AuthResponse { token: string; user: AuthUser; }
+
+export async function loginUser(email: string, password: string): Promise<AuthResponse> {
+  return jsonOrThrow<AuthResponse>(await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  }));
+}
+
+export async function registerUser(name: string, email: string, password: string): Promise<AuthResponse> {
+  return jsonOrThrow<AuthResponse>(await fetch(`${API_BASE}/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, email, password }),
+  }));
+}
+
+export async function getMe(token: string): Promise<AuthUser> {
+  return jsonOrThrow<AuthUser>(await fetch(`${API_BASE}/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
   }));
 }

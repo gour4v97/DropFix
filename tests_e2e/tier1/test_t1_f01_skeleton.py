@@ -91,7 +91,7 @@ def test_t1_f1_02_git_branch_remote_and_gitignore() -> None:
 def test_t1_f1_03_sqlite_three_table_schema_and_constraints(backend_empty) -> None:
     _, db_path = backend_empty
     tables = list_tables(db_path)
-    assert tables == {"complaints", "status_history", "verifications"}
+    assert tables == {"complaints", "status_history", "verifications", "users"}
 
     complaints_cols = [c["name"] for c in get_table_columns(db_path, "complaints")]
     assert complaints_cols == [

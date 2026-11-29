@@ -17,6 +17,7 @@ from helpers.ui import (
     click_leaflet_map,
     find_report_text_input,
     goto_page,
+    login_browser,
     select_language,
     wait_for_leaflet_ready,
 )
@@ -478,6 +479,7 @@ def test_t4_05_non_merge_boundaries_resolved_same_cat_and_open_diff_cat(
     id_a = comp_a["id"]
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     _transition_admin_row_status(page, id_a, "resolved")
 
@@ -551,6 +553,7 @@ def test_t4_06_end_to_end_lifecycle_citizen_verify_admin_resolved(
 
     # Step 2: Community verification on /verify
     goto_page(page, f"{fe.url}/verify")
+    login_browser(page, be.url, "citizen@dropfix.demo", "citizen123")
     _select_demo_user(page, "citizen_1")
     with page.expect_response(
         lambda r: f"/complaints/{cid}/verify" in r.url and r.status == 200, timeout=8000
@@ -566,6 +569,7 @@ def test_t4_06_end_to_end_lifecycle_citizen_verify_admin_resolved(
         assert dup.value.status == 409
 
     # citizen_2 votes Incorrect -> count stays 1, status stays submitted
+    login_browser(page, be.url, "c2@dropfix.demo", "secret123", "C2")
     _select_demo_user(page, "citizen_2")
     with page.expect_response(
         lambda r: f"/complaints/{cid}/verify" in r.url and r.status == 200, timeout=8000
@@ -575,7 +579,14 @@ def test_t4_06_end_to_end_lifecycle_citizen_verify_admin_resolved(
     assert v2_inc.value.json()["status"] == "submitted"
 
     # citizen_3 and citizen_4 confirm -> count reaches 3 -> promoted to verified
-    for idx, voter in enumerate(("citizen_3", "citizen_4"), start=2):
+    for idx, (email, pw, name, voter) in enumerate(
+        (
+            ("c3@dropfix.demo", "secret123", "C3", "citizen_3"),
+            ("c4@dropfix.demo", "secret123", "C4", "citizen_4"),
+        ),
+        start=2,
+    ):
+        login_browser(page, be.url, email, pw, name)
         _select_demo_user(page, voter)
         with page.expect_response(
             lambda r: f"/complaints/{cid}/verify" in r.url and r.status == 200, timeout=8000
@@ -589,6 +600,7 @@ def test_t4_06_end_to_end_lifecycle_citizen_verify_admin_resolved(
 
     # Step 3: Admin transitions verified -> forwarded_simulated -> acknowledged -> resolved
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     _apply_filter(page, "verified", re.compile(r"\bverified\b", re.IGNORECASE))
     for next_status in ("forwarded_simulated", "acknowledged", "resolved"):
@@ -617,6 +629,7 @@ def test_t4_06_end_to_end_lifecycle_citizen_verify_admin_resolved(
     assert re.search(r"resolved", detail_text, re.IGNORECASE)
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     expect(page.locator(".recharts-wrapper").nth(1)).to_be_visible(timeout=8000)
     assert re.search(r"resolved", page.locator("body").inner_text(), re.IGNORECASE)
@@ -690,6 +703,7 @@ def test_t4_08_admin_role_switch_guard_kpi_invariants_and_honesty_audit(
     ]
     assert citizen_enabled_actions == []
 
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     expect(page.locator(".recharts-wrapper").nth(1)).to_be_visible(timeout=8000)
 

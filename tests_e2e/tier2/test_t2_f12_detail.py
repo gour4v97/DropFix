@@ -6,7 +6,7 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
-from helpers.ui import goto_page
+from helpers.ui import auth_headers, goto_page
 
 
 @pytest.mark.m4
@@ -108,6 +108,7 @@ def test_t2_f12_04_empty_optional_fields_render_without_undefined_or_null(
     httpx.patch(
         f"{be.url}/complaints/{cid}/status",
         json={"status": "verified", "changed_by": "admin_1", "note": ""},
+        headers=auth_headers(be.url),
         timeout=5.0,
     )
 
@@ -211,10 +212,12 @@ def test_t2_f12_06_rapid_status_updates_preserve_chronological_history_order(
         },
     ).json()["id"]
 
+    hdrs = auth_headers(str(api_empty.base_url))
     for st in ("verified", "forwarded_simulated", "acknowledged"):
         r = api_empty.patch(
             f"/complaints/{cid}/status",
             json={"status": st, "changed_by": "admin_1", "note": f"Step {st}"},
+            headers=hdrs,
         )
         assert r.status_code == 200
 

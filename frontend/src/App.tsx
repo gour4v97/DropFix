@@ -8,6 +8,8 @@ import MapPage from "./pages/MapPage";
 import ComplaintDetailPage from "./pages/ComplaintDetailPage";
 import AdminPage from "./pages/AdminPage";
 import VerifyPage from "./pages/VerifyPage";
+import LoginPage from "./pages/LoginPage";
+import { useAuth } from "./lib/auth";
 
 const HERO_VIDEO_URL =
   "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_034306_165449ef-7d2e-4e81-850f-1939c5cb442d.mp4";
@@ -280,6 +282,7 @@ function LandingPage({ lang }: { lang: LangCode }) {
 export default function App() {
   const [lang, setLang] = useState<LangCode>("en");
   const location = useLocation();
+  const { user, logout } = useAuth();
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -322,6 +325,22 @@ export default function App() {
             </nav>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+          {user ? (
+            <div className="flex items-center gap-2 rounded-full border border-slate-200/90 bg-white/90 py-1 pl-3 pr-1">
+              <span className="max-w-[9rem] truncate text-xs font-semibold text-slate-700">
+                {t(lang, "authHello", { name: user.name })}
+                {user.role === "admin" && <span className="ml-1.5 rounded-full bg-teal-100 px-1.5 py-0.5 text-[10px] text-teal-800">admin</span>}
+              </span>
+              <button type="button" onClick={logout} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200">
+                {t(lang, "navLogout")}
+              </button>
+            </div>
+          ) : (
+            <Link to="/login" className="rounded-full bg-[#0f172a] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800">
+              {t(lang, "navLogin")}
+            </Link>
+          )}
           <div
             className="flex items-center gap-1 rounded-full border border-slate-200/90 bg-white/90 p-1"
             role="group"
@@ -342,6 +361,7 @@ export default function App() {
               </button>
             ))}
           </div>
+          </div>
         </div>
       </header>
 
@@ -352,6 +372,7 @@ export default function App() {
           <Route path="/map" element={<MapPage lang={lang} />} />
           <Route path="/complaint/:id" element={<ComplaintDetailPage lang={lang} />} />
           <Route path="/verify" element={<VerifyPage lang={lang} />} />
+          <Route path="/login" element={<LoginPage lang={lang} />} />
           <Route path="/admin" element={<AdminPage lang={lang} />} />
           <Route
             path="*"

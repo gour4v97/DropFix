@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from helpers.servers import start_frontend
-from helpers.ui import goto_page, wait_for_leaflet_ready
+from helpers.ui import auth_headers, goto_page, wait_for_leaflet_ready
 
 
 def _get_marker_locator(page):
@@ -119,6 +119,7 @@ def test_t2_f11_03_distinct_status_colors_across_all_5_statuses(
             p = httpx.patch(
                 f"{be.url}/complaints/{c['id']}/status",
                 json={"status": st, "changed_by": "admin_1", "note": st},
+                headers=auth_headers(be.url),
                 timeout=5.0,
             )
             assert p.status_code == 200

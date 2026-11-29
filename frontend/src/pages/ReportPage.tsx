@@ -217,19 +217,27 @@ export default function ReportPage({ lang, onLangChange }: Props) {
         <>
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col items-center gap-4 text-center">
-              <button type="button" disabled={!speech.supported}
+              <button type="button" disabled={!speech.supported || speech.transcribing}
                 onClick={() => speech.listening ? speech.stop() : speech.start()}
                 aria-label={t(lang, speech.listening ? "micStop" : "micStart")}
                 aria-pressed={speech.listening}
                 className={`relative flex h-24 w-24 items-center justify-center rounded-full text-sm font-semibold text-white shadow-md transition disabled:cursor-not-allowed disabled:bg-slate-300 ${speech.listening ? "bg-rose-600" : "bg-gradient-to-br from-blue-600 to-teal-600 hover:from-blue-700 hover:to-teal-700"}`}>
                 {speech.listening && <WaveformAnimation />}
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="relative h-9 w-9">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8" />
-                </svg>
+                {speech.transcribing ? (
+                  <span className="h-8 w-8 animate-spin rounded-full border-4 border-white/30 border-t-white" aria-hidden="true" />
+                ) : (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="relative h-9 w-9">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3Z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8" />
+                  </svg>
+                )}
               </button>
               <p className="text-sm font-medium text-slate-800">
-                {speech.listening ? t(lang, "micListening") : t(lang, speech.supported ? "micStart" : "micUnsupported")}
+                {speech.transcribing
+                  ? t(lang, "micTranscribing")
+                  : speech.listening
+                    ? t(lang, speech.recordingFallback ? "micListeningTapStop" : "micListening")
+                    : t(lang, speech.supported ? "micStart" : "micUnsupported")}
               </p>
               {speech.confidence !== null && (
                 <p className="text-xs font-medium text-teal-700">{t(lang, "speechConfidence", { pct: Math.round(speech.confidence * 100) })}</p>
@@ -239,7 +247,11 @@ export default function ReportPage({ lang, onLangChange }: Props) {
                   <span className="font-semibold">{t(lang, "interimLabel")} </span><span>{speech.interimTranscript}</span>
                 </div>
               )}
-              {speech.error && <p className="w-full rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">{t(lang, "micError", { code: speech.error })}</p>}
+              {speech.error && (
+                <p className="w-full rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+                  {speech.error === "transcribe-failed" ? t(lang, "micTranscribeFailed") : t(lang, "micError", { code: speech.error })}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => (tts.speaking ? tts.cancel() : tts.speak(t(lang, "ttsPromptSample")))}

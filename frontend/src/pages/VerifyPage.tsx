@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { t } from "../i18n";
 import type { LangCode } from "../i18n/langs";
-import { getComplaints, verifyComplaint, type Complaint } from "../lib/api";
+import { ApiError, getComplaints, verifyComplaint, type Complaint } from "../lib/api";
 
 interface Props { lang: LangCode; }
 
@@ -18,7 +19,7 @@ export default function VerifyPage({ lang }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [userId, setUserId] = useState(getUserId);
-  const [feedback, setFeedback] = useState<Record<number, { ok: boolean; msg: string }>>({});
+  const [feedback, setFeedback] = useState<Record<number, { ok: boolean; msg: string; auth?: boolean }>>({});
   const [busy, setBusy] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
@@ -42,9 +43,13 @@ export default function VerifyPage({ lang }: Props) {
         setComplaints((prev) => prev.map((c) => c.id === id ? { ...c, verification_count: res.verification_count } : c));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const is409 = msg.includes("409") || msg.toLowerCase().includes("already");
-      setFeedback((p) => ({ ...p, [id]: { ok: false, msg: is409 ? t(lang, "verifyAlreadyDone") : t(lang, "verifyError", { message: msg }) } }));
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setFeedback((p) => ({ ...p, [id]: { ok: false, msg: t(lang, "authRequired"), auth: true } }));
+      } else {
+        const msg = err instanceof Error ? err.message : String(err);
+        const is409 = (err instanceof ApiError && err.status === 409) || msg.toLowerCase().includes("already");
+        setFeedback((p) => ({ ...p, [id]: { ok: false, msg: is409 ? t(lang, "verifyAlreadyDone") : t(lang, "verifyError", { message: msg }) } }));
+      }
     } finally {
       setBusy((p) => ({ ...p, [id]: false }));
     }
@@ -62,7 +67,7 @@ export default function VerifyPage({ lang }: Props) {
           onChange={(e) => { setUserId(e.target.value); localStorage.setItem("dropfix_user_id", e.target.value); }}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
         >
-          {DEMO_VOTERS.map((u) => <option key={u} value={u}>{u}</option>)}
+          {(DEMO_VOTERS.includes(userId as (typeof DEMO_VOTERS)[number]) ? [...DEMO_VOTERS] : [userId, ...DEMO_VOTERS]).map((u) => <option key={u} value={u}>{u}</option>)}
         </select>
       </div>
 
@@ -95,7 +100,12 @@ export default function VerifyPage({ lang }: Props) {
             {feedback[c.id] && (
               <p className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
                 feedback[c.id].ok ? "bg-green-50 text-green-800 border border-green-200" : "bg-red-50 text-red-800 border border-red-200"
-              }`}>{feedback[c.id].msg}</p>
+              }`}>
+                {feedback[c.id].msg}
+                {feedback[c.id].auth && (
+                  <> <Link to="/login" className="underline font-semibold text-teal-800">{t(lang, "navLogin")}</Link></>
+                )}
+              </p>
             )}
 
             <div className="flex gap-2">
