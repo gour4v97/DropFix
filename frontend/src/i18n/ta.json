@@ -33,6 +33,9 @@
   "micStart": "பேசத் தொடங்கு",
   "micStop": "கேட்பதை நிறுத்து",
   "micListening": "கேட்கிறது...",
+  "micListeningTapStop": "கேட்கிறது… நிறுத்த மீண்டும் தட்டவும்",
+  "micTranscribing": "ஆடியோவை எழுத்தாக்குகிறது…",
+  "micTranscribeFailed": "குரல் தோல்வி, தயவுசெய்து தட்டச்சு செய்யவும்",
   "micUnsupported": "இந்த உலாவியில் குரல் பதிவு ஆதரிக்கப்படவில்லை. கீழே உள்ள உரைப் பெட்டியைப் பயன்படுத்தவும்.",
   "micError": "மைக்ரோஃபோன் பிழை: {{code}}",
   "speechConfidence": "குரல் நம்பகத்தன்மை: {{pct}}%",
@@ -61,7 +64,6 @@
   "urgency_low": "குறைவு",
   "urgency_medium": "நடுத்தரம்",
   "urgency_high": "அதிகம்",
-
   "heroTitle": "உங்கள் குரலால் நீர் பிரச்சனையை புகாரளியுங்கள்",
   "heroSubtitle": "பேசுங்கள், சரிபாருங்கள், கண்காணியுங்கள் — எளிமையான குடிநீர் புகார் அமைப்பு.",
   "featureVoice": "குரல் புகார்",
@@ -71,7 +73,6 @@
   "featureTrack": "நிலை கண்காணிப்பு",
   "featureTrackDesc": "உங்கள் புகாரை சமர்ப்பிப்பு முதல் தீர்வு வரை கண்காணியுங்கள்.",
   "heroCta": "இப்போது புகாரளி",
-
   "reportLandmarkPrompt": "அருகிலுள்ள அடையாளத்தைக் கூறவும்:",
   "reportLandmarkPlaceholder": "எ.கா: அண்ணா நகர் கோபுரம் அருகே",
   "reportLandmarkContinue": "தொடர்க",
@@ -101,7 +102,6 @@
   "reportStepLocation": "இடம்",
   "reportStepConfirm": "உறுதிப்படுத்து",
   "reportStepSubmitted": "முடிந்தது",
-
   "mapTitle": "புகார் வரைபடம்",
   "mapFilterCategory": "வகை",
   "mapFilterStatus": "நிலை",
@@ -109,7 +109,6 @@
   "mapLoading": "புகார்களை ஏற்றுகிறது...",
   "mapEmpty": "புகார்கள் இல்லை.",
   "mapViewDetail": "விவரங்களைக் காண",
-
   "detailTitle": "புகார் #{{id}}",
   "detailCategory": "வகை",
   "detailDescription": "விவரம்",
@@ -124,7 +123,6 @@
   "detailTimeline": "நிலை காலவரிசை",
   "detailBack": "வரைபடத்திற்கு",
   "detailChangedBy": "{{who}} மூலம்",
-
   "adminTitle": "நிர்வாக மேலடக்கம்",
   "adminBadge": "டெமோ நிர்வாகி",
   "adminTotal": "மொத்தம்",
@@ -137,7 +135,6 @@
   "adminSelectStatus": "புதிய நிலை…",
   "adminLoginPrompt": "புகார்களை நிர்வகிக்க நிர்வாக முறையில் உள்நுழையவும்.",
   "adminLogin": "நிர்வாக முறை",
-
   "verifyTitle": "புகார்களை சரிபாருங்கள்",
   "verifySubtitle": "சமர்ப்பிக்கப்பட்ட புகார்களை உறுதிப்படுத்தவும் அல்லது தவறு எனக் குறிக்கவும்.",
   "verifyConfirm": "உறுதிப்படுத்து",
@@ -146,5 +143,24 @@
   "verifySuccess": "வாக்கு பதிவாகியது. சரிபார்ப்புகள்: {{count}}",
   "verifyError": "சரிபார்ப்பு தோல்வி: {{message}}",
   "verifyEmpty": "தற்போது சரிபார்க்கப்படாத புகார்கள் இல்லை.",
-  "verifyVerifications": "{{count}} சரிபார்ப்புகள்"
+  "verifyVerifications": "{{count}} சரிபார்ப்புகள்",
+  "navLogin": "உள்நுழை",
+  "navLogout": "வெளியேறு",
+  "authLoginTitle": "மீண்டும் வருக",
+  "authRegisterTitle": "உங்கள் கணக்கை உருவாக்கவும்",
+  "authSubtitle": "நீர் கசிவுகளைப் புகாரளிக்க, சரிபார்க்க, கண்காணிக்க உள்நுழையவும்.",
+  "authTabLogin": "உள்நுழை",
+  "authTabRegister": "பதிவு செய்",
+  "authName": "முழு பெயர்",
+  "authEmail": "மின்னஞ்சல்",
+  "authPassword": "கடவுச்சொல்",
+  "authLoginBtn": "உள்நுழை",
+  "authRegisterBtn": "கணக்கை உருவாக்கு",
+  "authWait": "காத்திருக்கவும்…",
+  "authFillAll": "அனைத்து புலங்களையும் நிரப்பவும்.",
+  "authDemoTitle": "டெமோ கணக்குகள்",
+  "authDemoCitizen": "குடிமகன் டெமோ",
+  "authDemoAdmin": "நிர்வாக டெமோ",
+  "authHello": "வணக்கம், {{name}}",
+  "authRequired": "தொடர உள்நுழையவும்."
 }

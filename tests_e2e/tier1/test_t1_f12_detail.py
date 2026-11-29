@@ -6,7 +6,7 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
-from helpers.ui import goto_page
+from helpers.ui import auth_headers, goto_page
 
 
 @pytest.mark.m4
@@ -106,6 +106,7 @@ def test_t1_f12_03_detail_timeline_renders_chronological_status_history(
     ).json()
     cid = created["id"]
 
+    hdrs = auth_headers(be.url)
     for st, note in [
         ("verified", "Verified by citizens"),
         ("forwarded_simulated", "Simulated dispatch"),
@@ -114,6 +115,7 @@ def test_t1_f12_03_detail_timeline_renders_chronological_status_history(
         patch = httpx.patch(
             f"{be.url}/complaints/{cid}/status",
             json={"status": st, "changed_by": "admin_1", "note": note},
+            headers=hdrs,
             timeout=5.0,
         )
         assert patch.status_code == 200

@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from helpers.db_inspect import STATUSES
-from helpers.ui import goto_page
+from helpers.ui import auth_headers, goto_page
 
 
 def _switch_to_admin(page) -> None:
@@ -63,6 +63,7 @@ def test_t2_f14_02_patch_invalid_status_returns_422_and_preserves_db(
     res = api_seeded.patch(
         "/complaints/1/status",
         json={"status": "dispatched_to_govt", "changed_by": "admin_1", "note": "invalid"},
+        headers=auth_headers(str(api_seeded.base_url)),
     )
     assert res.status_code == 422
 
@@ -78,6 +79,7 @@ def test_t2_f14_03_patch_nonexistent_complaint_returns_404(api_empty: httpx.Clie
     res = api_empty.patch(
         "/complaints/999999/status",
         json={"status": "verified", "changed_by": "admin_1", "note": "missing"},
+        headers=auth_headers(str(api_empty.base_url)),
     )
     assert res.status_code == 404
 
@@ -129,14 +131,17 @@ def test_t2_f14_04_kpi_invariant_sum_of_5_statuses_equals_total_after_mutations(
         )
         assert merged.status_code == 200 and merged.json()["merged"] is True
 
+        hdrs = auth_headers(be.url)
         p1 = client.patch(
             f"/complaints/{new_id}/status",
             json={"status": "verified", "changed_by": "admin_1", "note": "Verify"},
+            headers=hdrs,
         )
         assert p1.status_code == 200
         p2 = client.patch(
             f"/complaints/{new_id}/status",
             json={"status": "forwarded_simulated", "changed_by": "admin_1", "note": "Forward"},
+            headers=hdrs,
         )
         assert p2.status_code == 200
 

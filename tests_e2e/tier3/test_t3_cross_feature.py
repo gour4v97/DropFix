@@ -23,6 +23,7 @@ from helpers.ui import (
     advance_to_location_step,
     click_analyze_or_submit_text,
     click_leaflet_map,
+    login_browser,
     click_mic_button,
     find_report_text_input,
     goto_page,
@@ -261,6 +262,7 @@ def test_t3_03_seed_to_admin_dashboard_kpis_and_recharts(
     assert sum(status_counts.values()) == 20
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     expect(page.locator("body")).to_contain_text("20", use_inner_text=True, timeout=8000)
     body = page.locator("body").inner_text()
@@ -755,6 +757,7 @@ def test_t3_11_duplicate_merge_boosts_admin_priority_sort(
         assert m.status_code == 200 and m.json()["id"] == id_b
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     rows = page.locator("table tbody tr")
     expect(rows).to_have_count(2, timeout=8000)
@@ -795,7 +798,13 @@ def test_t3_12_community_verify_x3_to_detail_timeline(
     ).json()["id"]
 
     goto_page(page, f"{fe.url}/verify")
-    for idx, user in enumerate(("citizen_1", "citizen_2", "citizen_3"), start=1):
+    voters = [
+        ("citizen@dropfix.demo", "citizen123", None, "citizen_1"),
+        ("c2@dropfix.demo", "secret123", "C2", "citizen_2"),
+        ("c3@dropfix.demo", "secret123", "C3", "citizen_3"),
+    ]
+    for idx, (email, pw, name, user) in enumerate(voters, start=1):
+        login_browser(page, be.url, email, pw, name)
         _select_demo_user(page, user)
         confirm_btn = page.get_by_role("button", name=re.compile(r"\bconfirm\b", re.IGNORECASE)).first
         expect(confirm_btn).to_be_visible(timeout=5000)
@@ -861,7 +870,12 @@ def test_t3_13_community_verify_x3_updates_public_map_filter_bucket(
     expect(_marker_locator(page)).to_have_count(0, timeout=8000)
 
     goto_page(page, f"{fe.url}/verify")
-    for user in ("citizen_1", "citizen_2", "citizen_3"):
+    for email, pw, name, user in (
+        ("citizen@dropfix.demo", "citizen123", None, "citizen_1"),
+        ("c2@dropfix.demo", "secret123", "C2", "citizen_2"),
+        ("c3@dropfix.demo", "secret123", "C3", "citizen_3"),
+    ):
+        login_browser(page, be.url, email, pw, name)
         _select_demo_user(page, user)
         btn = page.get_by_role("button", name=re.compile(r"\bconfirm\b", re.IGNORECASE)).first
         expect(btn).to_be_visible(timeout=5000)
@@ -911,6 +925,7 @@ def test_t3_14_admin_lifecycle_detail_map_and_no_merge_on_resolved(
     ).json()["id"]
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     for st in ("forwarded_simulated", "acknowledged", "resolved"):
         _transition_admin_row_status(page, be.url, cid, st)
@@ -989,6 +1004,7 @@ def test_t3_15_admin_role_switch_and_community_verify_identity(
     assert enabled_mut_controls == [], "citizen_1 must not have enabled admin mutation controls"
 
     goto_page(page, f"{fe.url}/verify")
+    login_browser(page, be.url, "citizen@dropfix.demo", "citizen123")
     _select_demo_user(page, "citizen_1")
     with page.expect_response(
         lambda r: f"/complaints/{cid}/verify" in r.url and r.status == 200,
@@ -1006,6 +1022,7 @@ def test_t3_15_admin_role_switch_and_community_verify_identity(
             c1_confirm.click()
         assert dup_res.value.status == 409
 
+    login_browser(page, be.url, "c2@dropfix.demo", "secret123", "C2")
     _select_demo_user(page, "citizen_2")
     with page.expect_response(
         lambda r: f"/complaints/{cid}/verify" in r.url and r.status == 200,
@@ -1014,6 +1031,7 @@ def test_t3_15_admin_role_switch_and_community_verify_identity(
         page.get_by_role("button", name=re.compile(r"\bconfirm\b", re.IGNORECASE)).first.click()
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     _transition_admin_row_status(page, be.url, cid, "forwarded_simulated")
     detail = httpx.get(f"{be.url}/complaints/{cid}", timeout=5.0).json()
@@ -1136,6 +1154,7 @@ def test_t3_17_simulation_transparency_health_nlp_and_admin(
     assert re.search(r"simulated|demo|not\s+sent\s+to\s+government", landing_text, re.IGNORECASE)
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     expect(page.locator("body")).to_contain_text("Forwarded (simulated)", use_inner_text=True, timeout=8000)
     admin_text = page.locator("body").inner_text()

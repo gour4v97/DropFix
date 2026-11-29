@@ -6,7 +6,7 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
-from helpers.ui import goto_page
+from helpers.ui import auth_headers, goto_page, login_browser
 
 
 def _select_demo_voter(page, user_id: str) -> None:
@@ -65,7 +65,9 @@ def test_t1_f13_02_single_confirm_increments_count_without_premature_promotion(
     cid = created["id"]
 
     res = api_empty.post(
-        f"/complaints/{cid}/verify", json={"user_id": "citizen_1", "vote": "confirm"}
+        f"/complaints/{cid}/verify",
+        json={"user_id": "citizen_1", "vote": "confirm"},
+        headers=auth_headers(str(api_empty.base_url), "citizen@dropfix.demo", "citizen123"),
     )
     assert res.status_code == 200
     body = res.json()
@@ -98,9 +100,16 @@ def test_t1_f13_03_three_distinct_confirms_promote_to_verified_and_write_history
     ).json()
     cid = created["id"]
 
-    for idx, user in enumerate(["citizen_1", "citizen_2", "citizen_3"], start=1):
+    voters = [
+        ("citizen@dropfix.demo", "citizen123", None),
+        ("c2@dropfix.demo", "secret123", "Citizen 2"),
+        ("c3@dropfix.demo", "secret123", "Citizen 3"),
+    ]
+    for idx, (email, pw, name) in enumerate(voters, start=1):
         res = api_empty.post(
-            f"/complaints/{cid}/verify", json={"user_id": user, "vote": "confirm"}
+            f"/complaints/{cid}/verify",
+            json={"user_id": f"citizen_{idx}", "vote": "confirm"},
+            headers=auth_headers(str(api_empty.base_url), email, pw, name),
         )
         assert res.status_code == 200
         body = res.json()
@@ -148,12 +157,14 @@ def test_t1_f13_04_demo_user_selector_switches_voter_identity_in_ui(
     confirm_btn = page.get_by_role("button", name=re.compile(r"\bconfirm\b", re.IGNORECASE)).first
     expect(confirm_btn).to_be_visible(timeout=8000)
 
+    login_browser(page, be.url, "citizen@dropfix.demo", "citizen123")
     _select_demo_voter(page, "citizen_1")
     with page.expect_response(
         lambda r: f"/complaints/{cid}/verify" in r.url and r.status == 200, timeout=8000
     ):
         confirm_btn.click()
 
+    login_browser(page, be.url, "c2@dropfix.demo", "secret123", "Citizen 2")
     _select_demo_voter(page, "citizen_2")
     with page.expect_response(
         lambda r: f"/complaints/{cid}/verify" in r.url and r.status == 200, timeout=8000
@@ -202,7 +213,8 @@ def test_t1_f13_05_same_user_can_verify_different_complaints(
         },
     ).json()["id"]
 
-    r1 = api_empty.post(f"/complaints/{c1}/verify", json={"user_id": "citizen_1", "vote": "confirm"})
-    r2 = api_empty.post(f"/complaints/{c2}/verify", json={"user_id": "citizen_1", "vote": "confirm"})
+    hdrs = auth_headers(str(api_empty.base_url), "citizen@dropfix.demo", "citizen123")
+    r1 = api_empty.post(f"/complaints/{c1}/verify", json={"user_id": "citizen_1", "vote": "confirm"}, headers=hdrs)
+    r2 = api_empty.post(f"/complaints/{c2}/verify", json={"user_id": "citizen_1", "vote": "confirm"}, headers=hdrs)
     assert r1.status_code == 200
     assert r2.status_code == 200

@@ -362,3 +362,35 @@ def test_database_path_env_precedence_and_cors(monkeypatch, tmp_path):
 
         bad_origin = client.get("/health", headers={"Origin": "https://evil.example"})
         assert bad_origin.headers.get("access-control-allow-origin") is None
+
+
+def test_transcribe_endpoint(monkeypatch):
+    from app.services import stt_whisper
+
+    with TestClient(app) as client:
+        monkeypatch.setattr(stt_whisper, "transcribe", lambda b, lang: {"text": f"{lang}:{len(b)}"})
+        ok = client.post(
+            "/nlp/transcribe",
+            files={"file": ("rec.webm", b"webmdata", "audio/webm")},
+            data={"lang": "ta"},
+        )
+        assert ok.status_code == 200
+        assert ok.json() == {"text": "ta:8"}
+
+        too_big = client.post(
+            "/nlp/transcribe",
+            files={"file": ("big.webm", b"x" * (10 * 1024 * 1024 + 1), "audio/webm")},
+            data={"lang": "en"},
+        )
+        assert too_big.status_code == 413
+
+        def _unimpl(_b, _l):
+            raise NotImplementedError("Whisper STT not installed")
+
+        monkeypatch.setattr(stt_whisper, "transcribe", _unimpl)
+        unavail = client.post(
+            "/nlp/transcribe",
+            files={"file": ("rec.webm", b"abc", "audio/webm")},
+            data={"lang": "hi"},
+        )
+        assert unavail.status_code == 503

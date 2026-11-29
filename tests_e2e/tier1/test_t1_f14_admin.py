@@ -6,7 +6,7 @@ import httpx
 import pytest
 from playwright.sync_api import expect
 
-from helpers.ui import goto_page
+from helpers.ui import auth_headers, goto_page, login_browser
 
 
 def _ensure_admin_role(page) -> None:
@@ -164,10 +164,12 @@ def test_t1_f14_05_admin_status_transition_updates_db_and_ui(
     httpx.patch(
         f"{be.url}/complaints/{cid}/status",
         json={"status": "verified", "changed_by": "admin_1", "note": "Verified"},
+        headers=auth_headers(be.url),
         timeout=5.0,
     )
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _ensure_admin_role(page)
 
     row = page.locator("table tbody tr").first
@@ -216,10 +218,12 @@ def test_t1_f14_06_full_admin_pipeline_progression_writes_status_history(
         },
     ).json()["id"]
 
+    hdrs = auth_headers(str(api_empty.base_url))
     for st in ("verified", "forwarded_simulated", "acknowledged", "resolved"):
         res = api_empty.patch(
             f"/complaints/{cid}/status",
             json={"status": st, "changed_by": "admin_1", "note": f"Moved to {st}"},
+            headers=hdrs,
         )
         assert res.status_code == 200
         assert res.json()["status"] == st

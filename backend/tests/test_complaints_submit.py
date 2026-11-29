@@ -190,7 +190,12 @@ def test_resolved_and_different_category_do_not_merge():
         assert diff_cat.json()["id"] != cid
 
         # Mark first complaint resolved -> new leaking_pipe at 0m does not merge
-        patch = client.patch(f"/complaints/{cid}/status", json={"status": "resolved", "note": "Fixed"})
+        admin_tok = client.post("/auth/login", json={"email": "admin@dropfix.demo", "password": "admin123"}).json()["token"]
+        patch = client.patch(
+            f"/complaints/{cid}/status",
+            json={"status": "resolved", "note": "Fixed"},
+            headers={"Authorization": f"Bearer {admin_tok}"},
+        )
         assert patch.status_code == 200
 
         after_resolved = client.post("/complaints", json=_base_payload(lat=base_lat, lng=base_lng))
@@ -252,12 +257,23 @@ def test_verify_complaint_counts_only_confirm_votes():
         created = client.post("/complaints", json=_base_payload())
         cid = created.json()["id"]
 
-        r_inc = client.post(f"/complaints/{cid}/verify", json={"user_id": "u1", "vote": "incorrect"})
+        u1 = client.post("/auth/login", json={"email": "citizen@dropfix.demo", "password": "citizen123"}).json()
+        u2 = client.post("/auth/register", json={"name": "U2", "email": "u2@dropfix.demo", "password": "secret1"}).json()
+
+        r_inc = client.post(
+            f"/complaints/{cid}/verify",
+            json={"user_id": "ignored", "vote": "incorrect"},
+            headers={"Authorization": f"Bearer {u1['token']}"},
+        )
         assert r_inc.status_code == 200
         assert r_inc.json()["verification_count"] == 0
         assert r_inc.json()["promoted"] is False
 
-        r_c1 = client.post(f"/complaints/{cid}/verify", json={"user_id": "u2", "vote": "confirm"})
+        r_c1 = client.post(
+            f"/complaints/{cid}/verify",
+            json={"user_id": "ignored", "vote": "confirm"},
+            headers={"Authorization": f"Bearer {u2['token']}"},
+        )
         assert r_c1.status_code == 200
         assert r_c1.json()["verification_count"] == 1
 
@@ -266,7 +282,10 @@ def test_verify_complaint_counts_only_confirm_votes():
             "SELECT user_id, vote FROM verifications WHERE complaint_id = ? ORDER BY id",
             (cid,),
         ).fetchall()
-    assert [(v["user_id"], v["vote"]) for v in votes] == [("u1", "incorrect"), ("u2", "confirm")]
+    assert [(v["user_id"], v["vote"]) for v in votes] == [
+        (f"user_{u1['user']['id']}", "incorrect"),
+        (f"user_{u2['user']['id']}", "confirm"),
+    ]
 
 
 def test_list_and_get_recompute_priority_without_db_write():

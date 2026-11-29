@@ -33,6 +33,9 @@
   "micStart": "Start speaking",
   "micStop": "Stop listening",
   "micListening": "Listening...",
+  "micListeningTapStop": "Listening… tap again to stop",
+  "micTranscribing": "Transcribing audio…",
+  "micTranscribeFailed": "Voice failed, please type instead",
   "micUnsupported": "Voice recognition is unavailable in this browser. Use the text box below.",
   "micError": "Microphone error: {{code}}",
   "speechConfidence": "Speech confidence: {{pct}}%",
@@ -61,7 +64,6 @@
   "urgency_low": "Low",
   "urgency_medium": "Medium",
   "urgency_high": "High",
-
   "heroTitle": "Report Water Issues with Your Voice",
   "heroSubtitle": "Speak, verify, track — civic water infrastructure made simple.",
   "featureVoice": "Voice Report",
@@ -71,7 +73,6 @@
   "featureTrack": "Track Status",
   "featureTrackDesc": "Follow your complaint from submission to resolution.",
   "heroCta": "Report Now",
-
   "reportLandmarkPrompt": "Please provide a nearby landmark:",
   "reportLandmarkPlaceholder": "e.g. Near Anna Nagar Tower",
   "reportLandmarkContinue": "Continue",
@@ -101,7 +102,6 @@
   "reportStepLocation": "Set Location",
   "reportStepConfirm": "Confirm",
   "reportStepSubmitted": "Done",
-
   "mapTitle": "Complaints Map",
   "mapFilterCategory": "Category",
   "mapFilterStatus": "Status",
@@ -109,7 +109,6 @@
   "mapLoading": "Loading complaints...",
   "mapEmpty": "No complaints found.",
   "mapViewDetail": "View Details",
-
   "detailTitle": "Complaint #{{id}}",
   "detailCategory": "Category",
   "detailDescription": "Description",
@@ -124,7 +123,6 @@
   "detailTimeline": "Status Timeline",
   "detailBack": "Back to Map",
   "detailChangedBy": "by {{who}}",
-
   "adminTitle": "Admin Dashboard",
   "adminBadge": "Demo Admin",
   "adminTotal": "Total",
@@ -137,7 +135,6 @@
   "adminSelectStatus": "New status…",
   "adminLoginPrompt": "Enter admin mode to manage complaints.",
   "adminLogin": "Enter Admin Login",
-
   "verifyTitle": "Verify Complaints",
   "verifySubtitle": "Help confirm or flag submitted complaints.",
   "verifyConfirm": "Confirm",
@@ -146,5 +143,24 @@
   "verifySuccess": "Vote recorded. Verifications: {{count}}",
   "verifyError": "Verification failed: {{message}}",
   "verifyEmpty": "No unverified complaints at the moment.",
-  "verifyVerifications": "{{count}} verifications"
+  "verifyVerifications": "{{count}} verifications",
+  "navLogin": "Login",
+  "navLogout": "Logout",
+  "authLoginTitle": "Welcome back",
+  "authRegisterTitle": "Create your account",
+  "authSubtitle": "Sign in to report, verify and track water leaks.",
+  "authTabLogin": "Login",
+  "authTabRegister": "Sign up",
+  "authName": "Full name",
+  "authEmail": "Email",
+  "authPassword": "Password",
+  "authLoginBtn": "Login",
+  "authRegisterBtn": "Create account",
+  "authWait": "Please wait…",
+  "authFillAll": "Please fill in all fields.",
+  "authDemoTitle": "Demo accounts",
+  "authDemoCitizen": "Use citizen demo",
+  "authDemoAdmin": "Use admin demo",
+  "authHello": "Hi, {{name}}",
+  "authRequired": "Please login to continue."
 }

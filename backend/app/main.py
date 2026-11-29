@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth import router as auth_router, seed_demo_users
 from app.db import get_connection, init_db
 from app.routers.complaints import router as complaints_router
 from app.routers.nlp import router as nlp_router
@@ -18,6 +19,7 @@ load_dotenv(ROOT_ENV, override=False)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    seed_demo_users()
     yield
 
 
@@ -38,6 +40,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
 app.include_router(nlp_router)
 app.include_router(complaints_router)
 

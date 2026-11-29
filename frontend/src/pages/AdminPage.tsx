@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { t } from "../i18n";
 import type { LangCode } from "../i18n/langs";
-import { getComplaints, updateComplaintStatus, type Complaint } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { ApiError, getComplaints, updateComplaintStatus, type Complaint } from "../lib/api";
 
 const STATUSES = ["submitted", "verified", "forwarded_simulated", "acknowledged", "resolved"] as const;
 const PIE_COLORS = ["#0ea5e9", "#f59e0b", "#ef4444", "#6b7280"];
@@ -14,10 +16,13 @@ const BAR_COLORS: Record<string, string> = {
 interface Props { lang: LangCode; }
 
 export default function AdminPage({ lang }: Props) {
-  const [admin, setAdmin] = useState(false);
+  const { user } = useAuth();
+  const [admin, setAdmin] = useState(user?.role === "admin");
+  useEffect(() => { if (user?.role === "admin") setAdmin(true); }, [user]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authNeeded, setAuthNeeded] = useState(false);
   const [filterCat, setFilterCat] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [sortAsc, setSortAsc] = useState(false);
@@ -61,12 +66,17 @@ export default function AdminPage({ lang }: Props) {
     const newStatus = pendingStatus[id];
     if (!newStatus) return;
     setError(null);
+    setAuthNeeded(false);
     try {
       const updated = await updateComplaintStatus(id, newStatus);
       setComplaints((prev) => prev.map((c) => (c.id === id ? { ...c, ...updated } : c)));
       setPendingStatus((p) => { const n = { ...p }; delete n[id]; return n; });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setAuthNeeded(true);
+      } else {
+        setError(err instanceof Error ? err.message : String(err));
+      }
     }
   }
 
@@ -94,6 +104,12 @@ export default function AdminPage({ lang }: Props) {
         </select>
       </div>
 
+      {authNeeded && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {t(lang, "authRequired")}{" "}
+          <Link to="/login" className="font-semibold underline text-teal-800">{t(lang, "navLogin")}</Link>
+        </p>
+      )}
       {error && <p className="text-sm text-red-700">{error}</p>}
       {loading ? <p className="text-sm text-slate-500">{t(lang, "mapLoading")}</p> : (<>
 
