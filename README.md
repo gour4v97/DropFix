@@ -1,8 +1,20 @@
 # DropFix 🎙️
 
+**Live demo:** https://dropfix-1.onrender.com/
+
+> **Hackathon prototype — not a real service.** DropFix was built in a day for a hackathon. Everything is a demo: reports are stored locally for demonstration only, "Forwarded" is simulated, and nothing goes to any government or municipal authority.
+
 Voice-first civic water-leak reporting system supporting **English, Tamil, and Hindi**.
 
 Citizens speak or type a water complaint → AI extracts category, urgency, landmark → location via GPS/map → confirmation → submitted with a unique ID → community verification → admin dashboard with status tracking.
+
+## Try the live demo
+
+1. Open https://dropfix-1.onrender.com/ and report a leak by voice or text (English, Tamil, or Hindi).
+2. Confirm it on the Verify page — 3 confirmations auto-verify a report.
+3. Open the Admin page and log in as `admin_1` to see KPIs, charts, and status updates.
+
+Note: the demo runs on Render's free tier, so the first load can take up to a minute while it wakes up.
 
 ## Architecture
 
