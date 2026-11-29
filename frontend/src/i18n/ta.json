@@ -9,6 +9,7 @@
   "languageLabel": "மொழி",
   "healthTitle": "பின்தள நிலை",
   "healthLoading": "பின்தள நிலையைச் சோதிக்கிறது...",
+  "healthWakingUp": "இலவச டெமோ பின்தளம் தொடங்குகிறது — இதற்கு ஒரு நிமிடம் வரை ஆகலாம்.",
   "healthError": "பின்தளத்தை அணுக முடியவில்லை: {{message}}",
   "healthRetry": "மீண்டும் முயற்சி",
   "healthStatus": "நிலை",

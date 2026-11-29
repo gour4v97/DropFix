@@ -24,12 +24,48 @@ export interface NlpExtraction {
   simulated: boolean;
 }
 
+const HEALTH_ATTEMPT_TIMEOUT_MS = 10_000;
+const HEALTH_RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function getHealth(): Promise<HealthResponse> {
-  const res = await fetch(`${API_BASE}/health`);
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+  // Render's free tier puts the backend to sleep when idle; the first
+  // request can hang for up to a minute while it wakes. Retry timed-out
+  // attempts (and 5xx responses) so the page waits for wake-up instead of
+  // failing at once. Fail fast on immediate network errors (connection
+  // refused, DNS, CORS): those mean the backend address is wrong, not asleep.
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt <= HEALTH_RETRY_DELAYS_MS.length; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), HEALTH_ATTEMPT_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
+      if (!res.ok) {
+        if (res.status >= 500 && attempt < HEALTH_RETRY_DELAYS_MS.length) {
+          lastError = new Error(`HTTP ${res.status}`);
+          await sleep(HEALTH_RETRY_DELAYS_MS[attempt]);
+          continue;
+        }
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return res.json() as Promise<HealthResponse>;
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        lastError = new Error("timed out while the backend wakes up");
+        if (attempt < HEALTH_RETRY_DELAYS_MS.length) {
+          await sleep(HEALTH_RETRY_DELAYS_MS[attempt]);
+          continue;
+        }
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  return res.json() as Promise<HealthResponse>;
+  throw lastError instanceof Error ? lastError : new Error("Backend unreachable");
 }
 
 export async function extractNlp(text: string, lang: LangCode): Promise<NlpExtraction> {

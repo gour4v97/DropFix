@@ -9,6 +9,7 @@
   "languageLabel": "भाषा",
   "healthTitle": "बैकएंड स्थिति",
   "healthLoading": "बैकएंड स्थिति जाँची जा रही है...",
+  "healthWakingUp": "मुफ़्त डेमो बैकएंड चालू हो रहा है — इसमें एक मिनट तक लग सकता है।",
   "healthError": "बैकएंड से संपर्क नहीं हो सका: {{message}}",
   "healthRetry": "पुनः प्रयास करें",
   "healthStatus": "स्थिति",

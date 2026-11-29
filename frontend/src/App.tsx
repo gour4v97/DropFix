@@ -75,6 +75,7 @@ function LandingPage({ lang }: { lang: LangCode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
+  const [wakingUp, setWakingUp] = useState(false);
 
   const loadHealth = useCallback(async () => {
     setLoading(true);
@@ -92,6 +93,18 @@ function LandingPage({ lang }: { lang: LangCode }) {
   useEffect(() => {
     void loadHealth();
   }, [loadHealth]);
+
+  // While the health check is still running after a few seconds, the free
+  // demo backend is most likely waking from sleep — say so instead of
+  // leaving a bare "checking..." line on screen.
+  useEffect(() => {
+    if (!loading) {
+      setWakingUp(false);
+      return;
+    }
+    const id = setTimeout(() => setWakingUp(true), 8000);
+    return () => clearTimeout(id);
+  }, [loading]);
 
   const pillars = [
     { index: "01", Icon: MicIcon, title: t(lang, "featureVoice"), desc: t(lang, "featureVoiceDesc") },
@@ -238,7 +251,7 @@ function LandingPage({ lang }: { lang: LangCode }) {
         </div>
 
         {loading && (
-          <p className="mt-4 text-sm text-slate-600">{t(lang, "healthLoading")}</p>
+          <p className="mt-4 text-sm text-slate-600">{t(lang, wakingUp ? "healthWakingUp" : "healthLoading")}</p>
         )}
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">

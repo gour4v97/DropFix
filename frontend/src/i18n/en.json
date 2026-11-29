@@ -9,6 +9,7 @@
   "languageLabel": "Language",
   "healthTitle": "Backend Health",
   "healthLoading": "Checking backend status...",
+  "healthWakingUp": "The free demo backend is waking up — this can take up to a minute.",
   "healthError": "Backend unreachable: {{message}}",
   "healthRetry": "Retry",
   "healthStatus": "Status",
