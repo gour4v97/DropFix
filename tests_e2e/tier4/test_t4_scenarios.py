@@ -479,6 +479,7 @@ def test_t4_05_non_merge_boundaries_resolved_same_cat_and_open_diff_cat(
     id_a = comp_a["id"]
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     _transition_admin_row_status(page, id_a, "resolved")
 
@@ -628,6 +629,7 @@ def test_t4_06_end_to_end_lifecycle_citizen_verify_admin_resolved(
     assert re.search(r"resolved", detail_text, re.IGNORECASE)
 
     goto_page(page, f"{fe.url}/admin")
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     expect(page.locator(".recharts-wrapper").nth(1)).to_be_visible(timeout=8000)
     assert re.search(r"resolved", page.locator("body").inner_text(), re.IGNORECASE)
@@ -701,6 +703,7 @@ def test_t4_08_admin_role_switch_guard_kpi_invariants_and_honesty_audit(
     ]
     assert citizen_enabled_actions == []
 
+    login_browser(page, be.url)
     _select_demo_user(page, "admin_1")
     expect(page.locator(".recharts-wrapper").nth(1)).to_be_visible(timeout=8000)
 

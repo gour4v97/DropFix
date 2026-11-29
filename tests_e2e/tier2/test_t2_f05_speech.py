@@ -28,6 +28,7 @@ def test_t2_f5_01_unsupported_speech_recognition_disables_mic_and_keeps_fallback
         try { delete window.webkitSpeechRecognition; } catch {}
         window.SpeechRecognition = undefined;
         window.webkitSpeechRecognition = undefined;
+        window.MediaRecorder = undefined;
         """
     )
 
@@ -87,6 +88,7 @@ def test_t2_f5_02_speech_not_allowed_error_resets_listening_and_shows_error(
         }
         window.SpeechRecognition = FakeSpeechRecognition;
         window.webkitSpeechRecognition = FakeSpeechRecognition;
+        window.MediaRecorder = undefined;
         """
     )
 
@@ -135,6 +137,7 @@ def test_t2_f5_03_speech_network_and_no_speech_errors_reset_listening_cleanly(
         }
         window.SpeechRecognition = FakeSpeechRecognition;
         window.webkitSpeechRecognition = FakeSpeechRecognition;
+        window.MediaRecorder = undefined;
         """
     )
 
@@ -176,6 +179,7 @@ def test_t2_f5_04_switching_language_while_listening_aborts_active_recognition(
         }
         window.SpeechRecognition = FakeSpeechRecognition;
         window.webkitSpeechRecognition = FakeSpeechRecognition;
+        window.MediaRecorder = undefined;
         """
     )
 
@@ -216,6 +220,7 @@ def test_t2_f5_05_navigating_away_while_listening_cleans_up_recognition_on_unmou
         }
         window.SpeechRecognition = FakeSpeechRecognition;
         window.webkitSpeechRecognition = FakeSpeechRecognition;
+        window.MediaRecorder = undefined;
         """
     )
 
